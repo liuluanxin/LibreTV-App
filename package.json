@@ -16,6 +16,8 @@
     "@dcloudio/uni-app-plus": "3.0.0-5030420261029002",
     "@dcloudio/uni-components": "3.0.0-5030420261029002",
     "@dcloudio/uni-h5": "3.0.0-5030420261029002",
+    "artplayer": "^5.2.3",
+    "hls.js": "^1.5.17",
     "vue": "3.4.21",
     "vue-i18n": "9.6.2"
   },

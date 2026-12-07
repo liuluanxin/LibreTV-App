@@ -1,32 +1,64 @@
 <template>
   <view class="page">
-    <video
+    <ArtPlayer
       v-if="src"
-      :id="videoId"
-      class="player"
-      :src="src"
-      controls
-      autoplay
-      show-fullscreen-btn
-      show-play-btn
-      enable-play-gesture
-      object-fit="contain"
-      @timeupdate="onTimeUpdate"
-      @loadedmetadata="onLoaded"
+      :prop="artCmd"
+      @time="onTimeUpdate"
       @ended="onEnded"
+      @ready="onLoaded"
       @error="onError"
+      @boost="onBoost"
+      @rate="onPlayerRate"
     />
     <view v-else class="center">没有可播放地址</view>
+    <view v-if="boosting" class="boost-bar">3x 播放中</view>
 
     <view class="bar">
       <text class="title">{{ title }}</text>
       <text class="sub">{{ sourceName }} · {{ from }} · {{ currentName }}</text>
+      <text class="hint">按住画面 3 倍速。快捷键：空格 播放，←→ 5 秒，↑↓ 音量，F 全屏，Alt+←→ 换集</text>
     </view>
 
     <view class="switch-row">
-      <text class="switch-label">自动连播下一集</text>
+      <text class="switch-label">倍速</text>
+      <scroll-view scroll-x class="rates">
+        <text
+          v-for="r in RATES"
+          :key="r"
+          class="ep"
+          :class="{ on: chosenRate === r }"
+          @click="pickRate(r)"
+        >{{ r }}x</text>
+      </scroll-view>
+    </view>
+
+    <view class="switch-row">
+      <text class="switch-label">自动连播</text>
       <switch :checked="autoNext" color="#c4a574" @change="onAutoNextChange" />
     </view>
+    <view class="switch-row">
+      <text class="switch-label">自动跳过片头/中段/片尾</text>
+      <switch :checked="autoSkip" color="#c4a574" @change="onAutoSkip" />
+    </view>
+    <view class="switch-row">
+      <text class="switch-label">广告分片过滤</text>
+      <switch :checked="adFilter" color="#c4a574" @change="onAdFilter" />
+    </view>
+    <view class="switch-row">
+      <text class="switch-label">分片缓存</text>
+      <switch :checked="segCache" color="#c4a574" @change="onSegCache" />
+    </view>
+
+    <view class="actions wrap">
+      <button size="mini" @click="markIntro">片头结束 Shift+I</button>
+      <button size="mini" @click="markMidStart">中段起 Shift+S</button>
+      <button size="mini" @click="markMidEnd">中段止 Shift+E</button>
+      <button size="mini" @click="markOutro">片尾开始 Shift+O</button>
+      <button size="mini" @click="markAd">标记广告</button>
+      <button size="mini" :loading="downloading" @click="onDownload">下载本集</button>
+      <button size="mini" @click="onClearCache">清理分片缓存</button>
+    </view>
+    <text v-if="skipText" class="hint pad">{{ skipText }}</text>
 
     <scroll-view scroll-x class="eps">
       <text
@@ -46,11 +78,14 @@
 </template>
 
 <script setup>
-import { ref, computed, getCurrentInstance } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { onLoad, onUnload, onHide } from '@dcloudio/uni-app'
+import ArtPlayer from '../components/ArtPlayer.vue'
 import { loadPlayerSettings, savePlayerSettings, saveProgress } from '../utils/history.js'
+import { loadMarks, saveMarks, loadPrefs, savePrefs } from '../utils/skip-marks.js'
+import { clearSegCache } from '../utils/player-engine.js'
+import { downloadEpisode } from '../utils/episode-download.js'
 
-const videoId = 'vodPlayer'
 const title = ref('')
 const pic = ref('')
 const sourceId = ref('')
@@ -65,16 +100,49 @@ const position = ref(0)
 const duration = ref(0)
 const resumeTo = ref(0)
 const seekDone = ref(false)
+const rate = ref(1)
+const chosenRate = ref(1)
+const boosting = ref(false)
+const autoSkip = ref(true)
+const adFilter = ref(true)
+const segCache = ref(true)
+const marks = ref({ introEnd: null, midStart: null, midEnd: null, outroStart: null, ads: [] })
+const artCmd = ref(null)
+const artSeq = ref(0)
+const downloading = ref(false)
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
 let lastPersistAt = 0
-
-const instance = getCurrentInstance()
+let userSeekUntil = 0
+let lastSkipAt = 0
 
 const src = computed(() => episodes.value[index.value]?.url || '')
 const currentName = computed(() => episodes.value[index.value]?.name || '')
+const skipText = computed(() => {
+  const m = marks.value
+  const bits = []
+  if (m.introEnd) bits.push(`片头至 ${fmt(m.introEnd)}`)
+  if (m.midStart != null && m.midEnd != null) bits.push(`中段 ${fmt(m.midStart)}-${fmt(m.midEnd)}`)
+  if (m.outroStart) bits.push(`片尾从 ${fmt(m.outroStart)}`)
+  const ads = (m.ads || []).filter((a) => a.ep === index.value).length
+  if (ads) bits.push(`本集广告 ${ads} 段`)
+  return bits.join(' · ')
+})
+
+function fmt(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
 
 onLoad(() => {
   const settings = loadPlayerSettings()
   autoNext.value = settings.autoNext !== false
+  const prefs = loadPrefs()
+  chosenRate.value = prefs.rate
+  rate.value = prefs.rate
+  adFilter.value = prefs.adFilter
+  segCache.value = prefs.segCache
+  autoSkip.value = prefs.autoSkip
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onKey)
 
   const payload = uni.getStorageSync('player_payload')
   if (!payload || !payload.episodes?.length) return
@@ -89,10 +157,21 @@ onLoad(() => {
   index.value = Number(payload.index) || 0
   resumeTo.value = Number(payload.position) || 0
   seekDone.value = false
+  marks.value = loadMarks(title.value)
 })
 
+watch(src, async (url) => {
+  if (!url) return
+  await nextTick()
+  sendArt({ type: 'load', url })
+}, { flush: 'post' })
+
 onHide(() => persist())
-onUnload(() => persist())
+onUnload(() => {
+  persist()
+  sendArt({ type: 'destroy' })
+  if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey)
+})
 
 function persist() {
   if (!title.value) return
@@ -111,28 +190,130 @@ function persist() {
   })
 }
 
-function getCtx() {
-  return uni.createVideoContext(videoId, instance?.proxy)
+function sendArt(partial) {
+  artSeq.value += 1
+  artCmd.value = {
+    seq: artSeq.value,
+    url: src.value,
+    rate: chosenRate.value,
+    adFilter: adFilter.value,
+    segCache: segCache.value,
+    ...partial,
+  }
+}
+
+function applyRate(next) {
+  rate.value = next
+  sendArt({ type: 'rate', rate: next })
+}
+
+function pickRate(r) {
+  chosenRate.value = r
+  savePrefs({ rate: r })
+  if (!boosting.value) applyRate(r)
+}
+
+function onBoost(e) {
+  boosting.value = !!e?.on
+}
+
+function onPlayerRate(e) {
+  const r = Number(e?.rate)
+  if (!r || boosting.value) return
+  chosenRate.value = r
+  rate.value = r
+  savePrefs({ rate: r })
+}
+
+function rememberMarks() {
+  saveMarks(title.value, marks.value)
+}
+
+function markIntro() {
+  marks.value = { ...marks.value, introEnd: position.value }
+  rememberMarks()
+}
+function markMidStart() {
+  marks.value = { ...marks.value, midStart: position.value }
+  rememberMarks()
+}
+function markMidEnd() {
+  marks.value = { ...marks.value, midEnd: position.value }
+  rememberMarks()
+}
+function markOutro() {
+  marks.value = { ...marks.value, outroStart: position.value }
+  rememberMarks()
+}
+function markAd() {
+  const start = Math.max(0, position.value - 1)
+  const end = position.value + 15
+  const ads = [...(marks.value.ads || []), { ep: index.value, start, end }]
+  marks.value = { ...marks.value, ads }
+  rememberMarks()
+  seekTo(end)
+  uni.showToast({ title: '已标记并跳过', icon: 'none' })
+}
+
+function seekTo(t) {
+  userSeekUntil = Date.now() + 1200
+  sendArt({ type: 'seek', time: t })
+}
+
+function maybeSkip(t) {
+  if (!autoSkip.value || Date.now() < userSeekUntil) return
+  if (Date.now() - lastSkipAt < 800) return
+  const m = marks.value
+  if (m.introEnd && t > 0.4 && t < m.introEnd - 0.6) {
+    lastSkipAt = Date.now()
+    seekTo(m.introEnd)
+    return
+  }
+  if (m.midStart != null && m.midEnd != null && t >= m.midStart && t < m.midEnd - 0.4) {
+    lastSkipAt = Date.now()
+    seekTo(m.midEnd)
+    return
+  }
+  const ad = (m.ads || []).find((a) => a.ep === index.value && t >= a.start && t < a.end - 0.3)
+  if (ad) {
+    lastSkipAt = Date.now()
+    seekTo(ad.end)
+    return
+  }
+  if (m.outroStart && duration.value > 30 && t >= m.outroStart && t < duration.value - 1) {
+    lastSkipAt = Date.now()
+    onEnded()
+  }
+}
+
+function onKey(e) {
+  const tag = (e.target && e.target.tagName) || ''
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  if (e.altKey && e.key === 'ArrowLeft') switchEp(index.value - 1)
+  else if (e.altKey && e.key === 'ArrowRight') switchEp(index.value + 1)
+  else if (e.shiftKey && (e.key === 'I' || e.key === 'i')) markIntro()
+  else if (e.shiftKey && (e.key === 'O' || e.key === 'o')) markOutro()
+  else if (e.shiftKey && (e.key === 'S' || e.key === 's')) markMidStart()
+  else if (e.shiftKey && (e.key === 'E' || e.key === 'e')) markMidEnd()
 }
 
 function onLoaded(e) {
-  duration.value = Number(e?.detail?.duration) || duration.value
+  duration.value = Number(e?.duration) || duration.value
   if (!seekDone.value && resumeTo.value > 15) {
     seekDone.value = true
-    try {
-      getCtx()?.seek(resumeTo.value)
-    } catch (_) {}
+    seekTo(resumeTo.value)
   }
 }
 
 function onTimeUpdate(e) {
-  position.value = Number(e?.detail?.currentTime) || 0
-  duration.value = Number(e?.detail?.duration) || duration.value
+  position.value = Number(e?.currentTime) || 0
+  duration.value = Number(e?.duration) || duration.value
   const now = Date.now()
   if (now - lastPersistAt > 5000) {
     lastPersistAt = now
     persist()
   }
+  maybeSkip(position.value)
 }
 
 function onEnded() {
@@ -158,6 +339,43 @@ function onAutoNextChange(e) {
   savePlayerSettings({ autoNext: autoNext.value })
 }
 
+function onAutoSkip(e) {
+  autoSkip.value = !!(e?.detail?.value)
+  savePrefs({ autoSkip: autoSkip.value })
+}
+function onAdFilter(e) {
+  adFilter.value = !!(e?.detail?.value)
+  savePrefs({ adFilter: adFilter.value })
+  if (src.value) sendArt({ type: 'load', url: src.value, force: true })
+}
+function onSegCache(e) {
+  segCache.value = !!(e?.detail?.value)
+  savePrefs({ segCache: segCache.value })
+  if (src.value) sendArt({ type: 'load', url: src.value, force: true })
+}
+
+async function onDownload() {
+  if (!src.value || downloading.value) return
+  downloading.value = true
+  try {
+    await downloadEpisode(src.value, `${title.value || 'video'}-${currentName.value}`, (i, n) => {
+      if (i === 1 || i === n || i % 10 === 0) {
+        uni.showToast({ title: `下载 ${i}/${n}`, icon: 'none' })
+      }
+    })
+    uni.showToast({ title: '已开始保存', icon: 'none' })
+  } catch (err) {
+    uni.showToast({ title: err?.message || '下载失败', icon: 'none' })
+  } finally {
+    downloading.value = false
+  }
+}
+
+async function onClearCache() {
+  await clearSegCache()
+  uni.showToast({ title: '已清理分片缓存', icon: 'none' })
+}
+
 function onError() {
   uni.showToast({ title: '播放失败，可换线路或源', icon: 'none' })
 }
@@ -170,10 +388,11 @@ function onError() {
   color: #fff;
 }
 
-.player {
-  width: 100%;
-  height: 422rpx;
-  background: #000;
+.boost-bar {
+  text-align: center;
+  font-size: 24rpx;
+  color: #f0d9b5;
+  padding: 8rpx 0;
 }
 
 .center {
@@ -199,6 +418,13 @@ function onError() {
   margin-top: 8rpx;
   font-size: 24rpx;
   color: #9a93a3;
+}
+
+.hint {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #6f6878;
 }
 
 .switch-row {
@@ -236,6 +462,19 @@ function onError() {
 .actions {
   display: flex;
   gap: 20rpx;
-  padding: 8rpx 24rpx 40rpx;
+  padding: 8rpx 24rpx 12rpx;
+}
+
+.actions.wrap {
+  flex-wrap: wrap;
+}
+
+.rates {
+  white-space: nowrap;
+  width: 460rpx;
+}
+
+.pad {
+  padding: 0 28rpx 28rpx;
 }
 </style>

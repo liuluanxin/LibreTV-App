@@ -3,7 +3,10 @@
     <view class="hero">
       <view class="top">
         <text class="brand">LibreTV</text>
-        <text class="gear" @click="goSettings">源管理</text>
+        <view class="top-actions">
+          <text class="gear" @click="goLive">直播</text>
+          <text class="gear" @click="goSettings">源管理</text>
+        </view>
       </view>
       <view class="search-bar">
         <input
@@ -45,12 +48,39 @@
 
       <view v-if="!searched" class="section">
         <view class="section-head">
-          <text class="section-title">热播更新</text>
+          <text class="section-title">{{ catTitle }}</text>
           <text class="section-action" @click="loadHot">刷新</text>
         </view>
-        <view v-if="hotLoading" class="hint">正在加载热剧…</view>
+        <scroll-view scroll-x class="cats">
+          <text
+            v-for="c in categories"
+            :key="c.key"
+            class="cat"
+            :class="{ on: rootKey === c.key }"
+            @click="pickRoot(c)"
+          >{{ c.name }}</text>
+        </scroll-view>
+        <scroll-view v-if="midCats.length" scroll-x class="cats sub">
+          <text
+            v-for="c in midCats"
+            :key="c.key"
+            class="cat sub-cat"
+            :class="{ on: midKey === c.key }"
+            @click="pickMid(c)"
+          >{{ c.name }}</text>
+        </scroll-view>
+        <scroll-view v-if="leafCats.length" scroll-x class="cats leaf">
+          <text
+            v-for="c in leafCats"
+            :key="c.key"
+            class="cat leaf-cat"
+            :class="{ on: leafKey === c.key }"
+            @click="pickLeaf(c)"
+          >{{ c.name }}</text>
+        </scroll-view>
+        <view v-if="hotLoading" class="hint">正在加载{{ catTitle }}…</view>
         <view v-else-if="hotError" class="hint">{{ hotError }}</view>
-        <view v-else-if="!hotList.length" class="hint">暂无热剧。到源管理点「全部恢复」，再回来点刷新</view>
+        <view v-else-if="!hotList.length" class="hint">暂无{{ catTitle }}。到源管理点「全部恢复」，再回来点刷新</view>
         <view v-else class="hot-grid">
           <view
             v-for="item in hotList"
@@ -92,10 +122,17 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { enabledSources, loadSources } from '../utils/sources.js'
-import { searchAll, fetchHot } from '../utils/cms.js'
+import {
+  searchAll,
+  fetchCategory,
+  HOME_CATEGORIES,
+  findNodeByKey,
+  pathByKey,
+  firstFetchNode,
+} from '../utils/cms.js'
 import { mergeByTitle } from '../utils/merge.js'
 import { markSourceSuccess, markSourceFailure, isSourcePaused } from '../utils/health.js'
 import { listRecent, clearHistory, getProgress } from '../utils/history.js'
@@ -111,6 +148,68 @@ const recent = ref([])
 const hotList = ref([])
 const hotLoading = ref(false)
 const hotError = ref('')
+const categories = HOME_CATEGORIES
+const rootKey = ref('hot')
+const midKey = ref('')
+const leafKey = ref('')
+const catId = ref('hot')
+
+const midCats = computed(() => findNodeByKey(rootKey.value)?.children || [])
+const leafCats = computed(() => {
+  if (!midKey.value) return []
+  return findNodeByKey(midKey.value)?.children || []
+})
+const catTitle = computed(() => {
+  const path = pathByKey(leafKey.value || midKey.value || rootKey.value)
+  const names = path.map((n) => n.name).filter((n) => n && n !== '全部')
+  return names.length ? names.join(' · ') : '热播'
+})
+let hotSeq = 0
+
+function applyFetch(node) {
+  const leaf = firstFetchNode(node)
+  if (!leaf?.id) return false
+  catId.value = leaf.id
+  leafKey.value = leaf.key
+  return true
+}
+
+function pickRoot(c) {
+  rootKey.value = c.key
+  midKey.value = ''
+  leafKey.value = ''
+  if (!c.children?.length) {
+    catId.value = c.id || 'hot'
+    leafKey.value = c.key
+    loadHot()
+    return
+  }
+  const firstMid = c.children[0]
+  midKey.value = firstMid.key
+  if (firstMid.children?.length) {
+    applyFetch(firstMid.children[0])
+  } else {
+    applyFetch(firstMid)
+  }
+  loadHot()
+}
+
+function pickMid(c) {
+  midKey.value = c.key
+  leafKey.value = ''
+  if (c.children?.length) {
+    applyFetch(c.children[0])
+  } else {
+    applyFetch(c)
+  }
+  loadHot()
+}
+
+function pickLeaf(c) {
+  leafKey.value = c.key
+  if (c.id) catId.value = c.id
+  loadHot()
+}
 
 function refreshMeta() {
   sourceCount.value = enabledSources().length
@@ -120,6 +219,8 @@ function refreshMeta() {
 }
 
 async function loadHot() {
+  const seq = ++hotSeq
+  const name = catTitle.value
   let sources = enabledSources()
   const paused = pausedCount.value
   if (!sources.length) {
@@ -132,19 +233,22 @@ async function loadHot() {
   }
   hotLoading.value = true
   hotError.value = ''
+  hotList.value = []
   try {
-    const flat = await fetchHot(sources, { limit: 30, perSource: 16 })
+    const flat = await fetchCategory(sources, catId.value, { limit: 30, perSource: 16 })
+    if (seq !== hotSeq) return
     hotList.value = mergeByTitle(flat).slice(0, 24)
     if (!hotList.value.length) {
       hotError.value = paused
-        ? '热剧没加载到。源之前被自动停用了，请到源管理点「全部恢复」后再刷新'
-        : '热剧没加载到。请确认开发服务已重启（npm run dev:h5），再点刷新'
+        ? `${name}没加载到。源之前被自动停用了，请到源管理点「全部恢复」后再刷新`
+        : `${name}没加载到。请确认开发服务已重启（npm run dev:h5），再点刷新`
     }
   } catch (e) {
+    if (seq !== hotSeq) return
     hotList.value = []
-    hotError.value = e?.message || '热剧加载失败'
+    hotError.value = e?.message || `${name}加载失败`
   } finally {
-    hotLoading.value = false
+    if (seq === hotSeq) hotLoading.value = false
   }
 }
 
@@ -259,6 +363,10 @@ function clearRecent() {
 function goSettings() {
   uni.navigateTo({ url: '/pages/settings' })
 }
+
+function goLive() {
+  uni.navigateTo({ url: '/pages/live' })
+}
 </script>
 
 <style scoped>
@@ -285,6 +393,11 @@ function goSettings() {
 .brand {
   font-size: 44rpx;
   font-weight: 700;
+}
+
+.top-actions {
+  display: flex;
+  gap: 12rpx;
 }
 
 .gear {
@@ -355,6 +468,52 @@ function goSettings() {
 .section-action {
   font-size: 24rpx;
   color: #8b8494;
+}
+
+.cats {
+  white-space: nowrap;
+  margin: 0 0 10rpx;
+}
+
+.cats.leaf {
+  margin-bottom: 16rpx;
+}
+
+.cat {
+  display: inline-block;
+  margin-right: 12rpx;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: #18181f;
+  color: #aaa;
+  font-size: 26rpx;
+}
+
+.cat.sub-cat {
+  padding: 6rpx 20rpx;
+  font-size: 24rpx;
+  background: #14141a;
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+}
+
+.cat.leaf-cat {
+  padding: 4rpx 18rpx;
+  font-size: 22rpx;
+  background: transparent;
+  border: 1rpx solid rgba(255, 255, 255, 0.1);
+  color: #9a93a3;
+}
+
+.cat.on {
+  color: #f0d9b5;
+  background: #3d2f24;
+}
+
+.cat.sub-cat.on,
+.cat.leaf-cat.on {
+  border-color: #c4a574;
+  color: #f0d9b5;
+  background: #3d2f24;
 }
 
 .h-scroll {
