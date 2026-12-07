@@ -1,0 +1,44 @@
+{
+  "pages": [
+    {
+      "path": "pages/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "LibreTV"
+      }
+    },
+    {
+      "path": "pages/detail",
+      "style": {
+        "navigationBarTitleText": "详情",
+        "navigationBarBackgroundColor": "#0b0b0f",
+        "navigationBarTextStyle": "white",
+        "backgroundColor": "#0b0b0f"
+      }
+    },
+    {
+      "path": "pages/player",
+      "style": {
+        "navigationBarTitleText": "播放",
+        "navigationBarBackgroundColor": "#000000",
+        "navigationBarTextStyle": "white",
+        "backgroundColor": "#000000"
+      }
+    },
+    {
+      "path": "pages/settings",
+      "style": {
+        "navigationBarTitleText": "源管理",
+        "navigationBarBackgroundColor": "#0b0b0f",
+        "navigationBarTextStyle": "white",
+        "backgroundColor": "#0b0b0f"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#0b0b0f",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "LibreTV",
+    "backgroundColor": "#0b0b0f"
+  }
+}
