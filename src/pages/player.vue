@@ -16,7 +16,7 @@
     <view class="bar">
       <text class="title">{{ title }}</text>
       <text class="sub">{{ sourceName }} · {{ from }} · {{ currentName }}</text>
-      <text class="hint">按住画面 3 倍速。快捷键：空格 播放，←→ 5 秒，↑↓ 音量，F 全屏，Alt+←→ 换集</text>
+      <text class="hint">按住画面 3 倍速。播放器内：空格播放，←→ 5 秒，↑↓ 音量，F 全屏；页面：Alt+←→ 换集，Shift+I/S/E/O 标记跳过</text>
     </view>
 
     <view class="switch-row">
@@ -85,6 +85,8 @@ import { loadPlayerSettings, savePlayerSettings, saveProgress } from '../utils/h
 import { loadMarks, saveMarks, loadPrefs, savePrefs } from '../utils/skip-marks.js'
 import { clearSegCache } from '../utils/player-engine.js'
 import { downloadEpisode } from '../utils/episode-download.js'
+import { altEpisodeUrls, fetchDetail } from '../utils/cms.js'
+import { markSourceFailure, markSourceSuccess } from '../utils/health.js'
 
 const title = ref('')
 const pic = ref('')
@@ -94,6 +96,13 @@ const sourceUrl = ref('')
 const vodId = ref('')
 const from = ref('')
 const episodes = ref([])
+const allGroups = ref([])
+const groupIndex = ref(0)
+const altList = ref([])
+const altCursor = ref(0)
+const siblingSources = ref([])
+const sourcePos = ref(0)
+const switchingSource = ref(false)
 const index = ref(0)
 const autoNext = ref(true)
 const position = ref(0)
@@ -154,16 +163,31 @@ onLoad(() => {
   vodId.value = payload.vodId || ''
   from.value = payload.from || ''
   episodes.value = payload.episodes
+  allGroups.value = Array.isArray(payload.allGroups) ? payload.allGroups : []
+  groupIndex.value = Number(payload.groupIndex) || 0
+  siblingSources.value = Array.isArray(payload.siblingSources) ? payload.siblingSources : []
+  sourcePos.value = Number(payload.sourceIndex) || 0
   index.value = Number(payload.index) || 0
   resumeTo.value = Number(payload.position) || 0
   seekDone.value = false
   marks.value = loadMarks(title.value)
+  refreshAlts()
 })
+
+function refreshAlts() {
+  if (allGroups.value.length) {
+    altList.value = altEpisodeUrls(allGroups.value, groupIndex.value, index.value)
+  } else {
+    const url = episodes.value[index.value]?.url
+    altList.value = url ? [{ from: from.value, url, name: episodes.value[index.value]?.name }] : []
+  }
+  altCursor.value = 0
+}
 
 watch(src, async (url) => {
   if (!url) return
   await nextTick()
-  sendArt({ type: 'load', url })
+  sendArt({ type: 'load', url, force: true })
 }, { flush: 'post' })
 
 onHide(() => persist())
@@ -332,6 +356,76 @@ function switchEp(i) {
   resumeTo.value = 0
   seekDone.value = true
   position.value = 0
+  refreshAlts()
+}
+
+function applyEpisodeUrl(url, lineFrom, epName) {
+  from.value = lineFrom || from.value
+  const eps = episodes.value.slice()
+  const cur = { ...(eps[index.value] || {}), url, name: epName || eps[index.value]?.name }
+  eps[index.value] = cur
+  episodes.value = eps
+}
+
+function tryNextAlt(reason) {
+  if (altCursor.value + 1 < altList.value.length) {
+    altCursor.value += 1
+    const next = altList.value[altCursor.value]
+    if (!next?.url) return tryNextAlt(reason)
+    applyEpisodeUrl(next.url, next.from, next.name)
+    uni.showToast({ title: `已切换线路：${next.from || '备用'}`, icon: 'none' })
+    return true
+  }
+  // 同源线路用尽，换同名片的其他源
+  tryNextSource(reason)
+  return true
+}
+
+async function tryNextSource(reason) {
+  if (switchingSource.value) return
+  const list = siblingSources.value
+  if (!list.length) {
+    uni.showToast({ title: reason || '播放失败，可换线路或源', icon: 'none' })
+    return
+  }
+  const start = sourcePos.value
+  let nextPos = start
+  for (let n = 0; n < list.length - 1; n++) {
+    nextPos = (nextPos + 1) % list.length
+    const s = list[nextPos]
+    if (!s?.sourceUrl || !s?.vodId) continue
+    if (s.sourceUrl === sourceUrl.value && s.vodId === vodId.value) continue
+    switchingSource.value = true
+    uni.showToast({ title: `改用源：${s.sourceName || '备用'}`, icon: 'none' })
+    try {
+      const d = await fetchDetail(s.sourceUrl, s.vodId)
+      markSourceSuccess(s.sourceId)
+      const groups = d.groups || []
+      if (!groups.length) throw new Error('该源无播放地址')
+      const epIdx = Math.min(index.value, (groups[0].episodes?.length || 1) - 1)
+      sourcePos.value = nextPos
+      sourceId.value = s.sourceId
+      sourceName.value = s.sourceName
+      sourceUrl.value = s.sourceUrl
+      vodId.value = s.vodId
+      pic.value = d.pic || pic.value
+      allGroups.value = groups
+      groupIndex.value = 0
+      episodes.value = groups[0].episodes || []
+      index.value = Math.max(0, epIdx)
+      from.value = groups[0].from || ''
+      refreshAlts()
+      // refreshAlts 后当前 url 可能与旧 url 相同结构，强制重载由 watch 触发
+      await nextTick()
+      if (src.value) sendArt({ type: 'load', url: src.value, force: true })
+      return
+    } catch (e) {
+      markSourceFailure(s.sourceId, e?.message || '换源失败')
+    } finally {
+      switchingSource.value = false
+    }
+  }
+  uni.showToast({ title: reason || '所有源都播不了，换一部或稍后再试', icon: 'none' })
 }
 
 function onAutoNextChange(e) {
@@ -376,8 +470,8 @@ async function onClearCache() {
   uni.showToast({ title: '已清理分片缓存', icon: 'none' })
 }
 
-function onError() {
-  uni.showToast({ title: '播放失败，可换线路或源', icon: 'none' })
+function onError(e) {
+  tryNextAlt(e?.message || '播放失败')
 }
 </script>
 

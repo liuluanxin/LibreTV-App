@@ -4,6 +4,7 @@
       <view class="top">
         <text class="brand">LibreTV</text>
         <view class="top-actions">
+          <text class="gear" @click="onToggleTheme">{{ theme === 'light' ? '浅色' : '深色' }}</text>
           <text class="gear" @click="goLive">直播</text>
           <text class="gear" @click="goSettings">源管理</text>
         </view>
@@ -48,49 +49,92 @@
 
       <view v-if="!searched" class="section">
         <view class="section-head">
-          <text class="section-title">{{ catTitle }}</text>
-          <text class="section-action" @click="loadHot">刷新</text>
+          <text class="section-title">{{ homeTitle }}</text>
+          <text class="section-action" @click="reloadHome">刷新</text>
         </view>
         <scroll-view scroll-x class="cats">
           <text
-            v-for="c in categories"
-            :key="c.key"
+            v-for="r in recommendOptions"
+            :key="r.id"
             class="cat"
-            :class="{ on: rootKey === c.key }"
-            @click="pickRoot(c)"
-          >{{ c.name }}</text>
+            :class="{ on: recommend === r.id }"
+            @click="pickRecommend(r.id)"
+          >{{ r.name }}</text>
         </scroll-view>
-        <scroll-view v-if="midCats.length" scroll-x class="cats sub">
+
+        <template v-if="recommend === 'cms'">
+          <scroll-view scroll-x class="cats sub">
+            <text
+              v-for="c in categories"
+              :key="c.key"
+              class="cat sub-cat"
+              :class="{ on: rootKey === c.key }"
+              @click="pickRoot(c)"
+            >{{ c.name }}</text>
+          </scroll-view>
+          <scroll-view v-if="midCats.length" scroll-x class="cats sub">
+            <text
+              v-for="c in midCats"
+              :key="c.key"
+              class="cat sub-cat"
+              :class="{ on: midKey === c.key }"
+              @click="pickMid(c)"
+            >{{ c.name }}</text>
+          </scroll-view>
+          <scroll-view v-if="leafCats.length" scroll-x class="cats leaf">
+            <text
+              v-for="c in leafCats"
+              :key="c.key"
+              class="cat leaf-cat"
+              :class="{ on: leafKey === c.key }"
+              @click="pickLeaf(c)"
+            >{{ c.name }}</text>
+          </scroll-view>
+        </template>
+
+        <scroll-view v-else-if="recommend === 'douban'" scroll-x class="cats sub">
           <text
-            v-for="c in midCats"
-            :key="c.key"
+            v-for="t in doubanTags"
+            :key="t.id"
             class="cat sub-cat"
-            :class="{ on: midKey === c.key }"
-            @click="pickMid(c)"
-          >{{ c.name }}</text>
+            :class="{ on: doubanTagId === t.id }"
+            @click="pickDoubanTag(t)"
+          >{{ t.name }}</text>
         </scroll-view>
-        <scroll-view v-if="leafCats.length" scroll-x class="cats leaf">
+
+        <scroll-view v-else-if="recommend === 'bangumi'" scroll-x class="cats sub">
           <text
-            v-for="c in leafCats"
-            :key="c.key"
-            class="cat leaf-cat"
-            :class="{ on: leafKey === c.key }"
-            @click="pickLeaf(c)"
-          >{{ c.name }}</text>
+            v-for="d in bangumiDays"
+            :key="d.id"
+            class="cat sub-cat"
+            :class="{ on: bangumiDay === d.id }"
+            @click="pickBangumiDay(d.id)"
+          >{{ d.name }}</text>
         </scroll-view>
-        <view v-if="hotLoading" class="hint">正在加载{{ catTitle }}…</view>
+
+        <scroll-view v-else-if="recommend === 'board'" scroll-x class="cats sub">
+          <text
+            v-for="t in boardTags"
+            :key="t.id"
+            class="cat sub-cat"
+            :class="{ on: boardTagId === t.id }"
+            @click="pickBoardTag(t)"
+          >{{ t.name }}</text>
+        </scroll-view>
+
+        <view v-if="hotLoading" class="hint">正在加载{{ homeTitle }}…</view>
         <view v-else-if="hotError" class="hint">{{ hotError }}</view>
-        <view v-else-if="!hotList.length" class="hint">暂无{{ catTitle }}。到源管理点「全部恢复」，再回来点刷新</view>
+        <view v-else-if="!hotList.length" class="hint">暂无内容。可换推荐源，或到源管理恢复源后刷新</view>
         <view v-else class="hot-grid">
           <view
             v-for="item in hotList"
             :key="item.key"
             class="hot-card"
-            @click="openGroup(item)"
+            @click="openHomeItem(item)"
           >
-            <image class="hot-cover" :src="item.pic" mode="aspectFill" />
+            <image class="hot-cover" :src="proxyPic(item.pic)" mode="aspectFill" />
             <text class="hot-name">{{ item.name }}</text>
-            <text class="hot-sub">{{ item.sources.length }} 源 · {{ item.remarks || item.type || '更新' }}</text>
+            <text class="hot-sub">{{ homeSub(item) }}</text>
           </view>
         </view>
       </view>
@@ -136,6 +180,16 @@ import {
 import { mergeByTitle } from '../utils/merge.js'
 import { markSourceSuccess, markSourceFailure, isSourcePaused } from '../utils/health.js'
 import { listRecent, clearHistory, getProgress } from '../utils/history.js'
+import { loadUiPrefs, saveUiPrefs } from '../utils/prefs.js'
+import { applyTheme } from '../utils/theme.js'
+import {
+  DOUBAN_TAGS,
+  BOARD_TAGS,
+  bangumiWeekdays,
+  fetchDouban,
+  fetchBangumi,
+} from '../utils/recommend.js'
+import { toProxy } from '../utils/net.js'
 
 const keyword = ref('')
 const loading = ref(false)
@@ -153,6 +207,20 @@ const rootKey = ref('hot')
 const midKey = ref('')
 const leafKey = ref('')
 const catId = ref('hot')
+const recommend = ref('cms')
+const theme = ref('dark')
+const doubanTags = DOUBAN_TAGS
+const boardTags = BOARD_TAGS
+const bangumiDays = bangumiWeekdays()
+const doubanTagId = ref(DOUBAN_TAGS[0].id)
+const boardTagId = ref(BOARD_TAGS[0].id)
+const bangumiDay = ref(new Date().getDay())
+const recommendOptions = [
+  { id: 'cms', name: 'CMS 分类' },
+  { id: 'douban', name: '豆瓣' },
+  { id: 'bangumi', name: 'Bangumi' },
+  { id: 'board', name: '影视榜单' },
+]
 
 const midCats = computed(() => findNodeByKey(rootKey.value)?.children || [])
 const leafCats = computed(() => {
@@ -164,7 +232,24 @@ const catTitle = computed(() => {
   const names = path.map((n) => n.name).filter((n) => n && n !== '全部')
   return names.length ? names.join(' · ') : '热播'
 })
+const homeTitle = computed(() => {
+  if (recommend.value === 'cms') return catTitle.value
+  if (recommend.value === 'douban') return doubanTags.find((t) => t.id === doubanTagId.value)?.name || '豆瓣'
+  if (recommend.value === 'bangumi') return `Bangumi · ${bangumiDays.find((d) => d.id === bangumiDay.value)?.name || ''}`
+  if (recommend.value === 'board') return boardTags.find((t) => t.id === boardTagId.value)?.name || '榜单'
+  return '推荐'
+})
 let hotSeq = 0
+
+function proxyPic(url) {
+  if (!url) return ''
+  return toProxy(url)
+}
+
+function homeSub(item) {
+  if (item.sources?.length) return `${item.sources.length} 源 · ${item.remarks || item.type || '更新'}`
+  return item.remarks || item.type || item.channel || '推荐'
+}
 
 function applyFetch(node) {
   const leaf = firstFetchNode(node)
@@ -218,6 +303,36 @@ function refreshMeta() {
   recent.value = listRecent(12)
 }
 
+function pickRecommend(id) {
+  recommend.value = id
+  saveUiPrefs({ recommend: id })
+  reloadHome()
+}
+
+function pickDoubanTag(t) {
+  doubanTagId.value = t.id
+  reloadHome()
+}
+
+function pickBoardTag(t) {
+  boardTagId.value = t.id
+  reloadHome()
+}
+
+function pickBangumiDay(id) {
+  bangumiDay.value = id
+  reloadHome()
+}
+
+function onToggleTheme() {
+  theme.value = applyTheme(theme.value === 'light' ? 'dark' : 'light')
+}
+
+function reloadHome() {
+  if (recommend.value === 'cms') loadHot()
+  else loadExternal()
+}
+
 async function loadHot() {
   const seq = ++hotSeq
   const name = catTitle.value
@@ -252,9 +367,43 @@ async function loadHot() {
   }
 }
 
+async function loadExternal() {
+  const seq = ++hotSeq
+  hotLoading.value = true
+  hotError.value = ''
+  hotList.value = []
+  try {
+    let list = []
+    if (recommend.value === 'douban') {
+      const tag = doubanTags.find((t) => t.id === doubanTagId.value) || doubanTags[0]
+      list = await fetchDouban({ type: tag.type, tag: tag.tag, limit: 30 })
+    } else if (recommend.value === 'board') {
+      const tag = boardTags.find((t) => t.id === boardTagId.value) || boardTags[0]
+      list = await fetchDouban({ type: tag.type, tag: tag.tag, limit: 30 })
+    } else if (recommend.value === 'bangumi') {
+      list = await fetchBangumi(bangumiDay.value)
+    }
+    if (seq !== hotSeq) return
+    hotList.value = list
+    if (!list.length) hotError.value = '推荐为空'
+  } catch (e) {
+    if (seq !== hotSeq) return
+    hotError.value = e?.message || '推荐加载失败（公司网可能拦截豆瓣/Bangumi）'
+  } finally {
+    if (seq === hotSeq) hotLoading.value = false
+  }
+}
+
 onShow(() => {
+  const prefs = loadUiPrefs()
+  const nextRec = prefs.recommend || 'cms'
+  const recChanged = nextRec !== recommend.value
+  recommend.value = nextRec
+  theme.value = prefs.theme || 'dark'
+  applyTheme(theme.value)
   refreshMeta()
-  if (!searched.value && !hotList.value.length && !hotLoading.value) loadHot()
+  if (searched.value || hotLoading.value) return
+  if (recChanged || !hotList.value.length) reloadHome()
 })
 
 function sourceNames(item) {
@@ -322,12 +471,24 @@ function backHome() {
   results.value = []
   errors.value = []
   keyword.value = ''
-  if (!hotList.value.length) loadHot()
+  if (!hotList.value.length) reloadHome()
 }
 
 function openGroup(item) {
   uni.setStorageSync('detail_group', item)
   uni.navigateTo({ url: '/pages/detail' })
+}
+
+async function openHomeItem(item) {
+  if (item.sources?.length) {
+    openGroup(item)
+    return
+  }
+  // 豆瓣 / Bangumi / 榜单：按片名搜索采集站
+  keyword.value = item.name
+  await onSearch()
+  if (results.value[0]) openGroup(results.value[0])
+  else uni.showToast({ title: '未找到可播源', icon: 'none' })
 }
 
 function resumeWatch(h) {
@@ -372,15 +533,15 @@ function goLive() {
 <style scoped>
 .page {
   min-height: 100vh;
-  background: #0b0b0f;
-  color: #f5f5f5;
+  background: var(--bg, #0b0b0f);
+  color: var(--text, #f5f5f5);
   display: flex;
   flex-direction: column;
 }
 
 .hero {
   padding: 56rpx 32rpx 24rpx;
-  background: linear-gradient(180deg, #1a1520 0%, #0b0b0f 100%);
+  background: linear-gradient(180deg, var(--bg-soft, #1a1520) 0%, var(--bg, #0b0b0f) 100%);
 }
 
 .top {
@@ -402,9 +563,9 @@ function goLive() {
 
 .gear {
   font-size: 26rpx;
-  color: #c4b5a0;
+  color: var(--accent, #c4b5a0);
   padding: 10rpx 18rpx;
-  border: 1rpx solid rgba(196, 181, 160, 0.35);
+  border: 1rpx solid var(--border, rgba(196, 181, 160, 0.35));
   border-radius: 999rpx;
 }
 
@@ -419,8 +580,8 @@ function goLive() {
   height: 80rpx;
   padding: 0 24rpx;
   border-radius: 16rpx;
-  background: #16161d;
-  color: #fff;
+  background: var(--bg-card, #16161d);
+  color: var(--text, #fff);
   font-size: 28rpx;
 }
 
@@ -433,15 +594,15 @@ function goLive() {
 
 .btn.ghost {
   background: transparent;
-  color: #d1d5db;
-  border: 1rpx solid rgba(255, 255, 255, 0.16);
+  color: var(--text-muted, #d1d5db);
+  border: 1rpx solid var(--border, rgba(255, 255, 255, 0.16));
 }
 
 .meta {
   display: block;
   margin-top: 16rpx;
   font-size: 22rpx;
-  color: #8b8494;
+  color: var(--text-muted, #8b8494);
 }
 
 .body {
@@ -467,7 +628,7 @@ function goLive() {
 
 .section-action {
   font-size: 24rpx;
-  color: #8b8494;
+  color: var(--text-muted, #8b8494);
 }
 
 .cats {
@@ -484,36 +645,36 @@ function goLive() {
   margin-right: 12rpx;
   padding: 10rpx 24rpx;
   border-radius: 999rpx;
-  background: #18181f;
-  color: #aaa;
+  background: var(--bg-card, #18181f);
+  color: var(--text-muted, #aaa);
   font-size: 26rpx;
 }
 
 .cat.sub-cat {
   padding: 6rpx 20rpx;
   font-size: 24rpx;
-  background: #14141a;
-  border: 1rpx solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-soft, #14141a);
+  border: 1rpx solid var(--border, rgba(255, 255, 255, 0.1));
 }
 
 .cat.leaf-cat {
   padding: 4rpx 18rpx;
   font-size: 22rpx;
   background: transparent;
-  border: 1rpx solid rgba(255, 255, 255, 0.1);
-  color: #9a93a3;
+  border: 1rpx solid var(--border, rgba(255, 255, 255, 0.1));
+  color: var(--text-muted, #9a93a3);
 }
 
 .cat.on {
-  color: #f0d9b5;
-  background: #3d2f24;
+  color: var(--accent, #f0d9b5);
+  background: var(--accent-bg, #3d2f24);
 }
 
 .cat.sub-cat.on,
 .cat.leaf-cat.on {
-  border-color: #c4a574;
-  color: #f0d9b5;
-  background: #3d2f24;
+  border-color: var(--accent, #c4a574);
+  color: var(--accent, #f0d9b5);
+  background: var(--accent-bg, #3d2f24);
 }
 
 .h-scroll {
@@ -550,12 +711,12 @@ function goLive() {
 
 .h-sub {
   font-size: 20rpx;
-  color: #8b8494;
+  color: var(--text-muted, #8b8494);
 }
 
 .hint {
   padding: 24rpx 24rpx 24rpx 0;
-  color: #8b8494;
+  color: var(--text-muted, #8b8494);
   font-size: 26rpx;
 }
 
@@ -592,7 +753,7 @@ function goLive() {
 
 .hot-sub {
   font-size: 20rpx;
-  color: #8b8494;
+  color: var(--text-muted, #8b8494);
 }
 
 .warn {
@@ -602,14 +763,14 @@ function goLive() {
 .warn-line {
   display: block;
   font-size: 22rpx;
-  color: #d4a373;
+  color: var(--danger, #d4a373);
   line-height: 1.5;
 }
 
 .empty {
   padding: 80rpx 32rpx;
   text-align: center;
-  color: #8b8494;
+  color: var(--text-muted, #8b8494);
   font-size: 28rpx;
 }
 
@@ -619,7 +780,7 @@ function goLive() {
   padding: 18rpx;
   margin: 0 24rpx 16rpx;
   border-radius: 18rpx;
-  background: #14141a;
+  background: var(--bg-soft, #14141a);
   align-items: center;
 }
 
@@ -646,7 +807,7 @@ function goLive() {
 
 .sub {
   font-size: 24rpx;
-  color: #9a93a3;
+  color: var(--text-muted, #9a93a3);
 }
 
 .sources-line {
@@ -657,11 +818,11 @@ function goLive() {
 
 .prog {
   font-size: 22rpx;
-  color: #c4a574;
+  color: var(--accent, #c4a574);
 }
 
 .chev {
   font-size: 22rpx;
-  color: #6f6878;
+  color: var(--text-muted, #6f6878);
 }
 </style>

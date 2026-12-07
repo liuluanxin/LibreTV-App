@@ -87,7 +87,33 @@ function mapRows(source, rows) {
   }))
 }
 
-/** 解析 vod_play_url / vod_play_from */
+function scorePlayGroup(from, sampleUrl) {
+  const f = String(from || '').toLowerCase()
+  const u = String(sampleUrl || '').toLowerCase()
+  let score = 0
+  if (/m3u8/.test(f) || /\.m3u8(\?|$)/.test(u)) score += 100
+  if (/yun|share|player|解析/.test(f) && !/m3u8/.test(f)) score -= 20
+  if (/jisuzyv\.com|wujinapi|apiyhzy|fengbao\d*\.com/.test(u)) score -= 40
+  return score
+}
+
+/** 同名片源排序：优先更可能播得动的源 */
+export function scoreSource(source) {
+  const id = String(source?.sourceId || source?.id || '').toLowerCase()
+  const name = String(source?.sourceName || source?.name || '').toLowerCase()
+  const url = String(source?.sourceUrl || source?.url || '').toLowerCase()
+  let score = 0
+  if (/lzi|量子|hongniu|红牛|^hn$|guangsu|光速|suoni|索尼|wolong|卧龙|apibdzy|百度/.test(`${id} ${name} ${url}`)) score += 50
+  if (/bfzy|非凡|fengbao/.test(`${id} ${name} ${url}`)) score -= 10
+  if (/jszy|极速|jisuzyv|wujin|无尽|apiyhzy|樱花/.test(`${id} ${name} ${url}`)) score -= 80
+  return score
+}
+
+export function sortSources(list) {
+  return [...(list || [])].sort((a, b) => scoreSource(b) - scoreSource(a))
+}
+
+/** 解析 vod_play_url / vod_play_from；优先把 m3u8 线路排前面。 */
 export function parsePlayGroups(item) {
   const froms = String(item.vod_play_from || '默认').split('$$$')
   const urls = String(item.vod_play_url || '').split('$$$')
@@ -110,7 +136,22 @@ export function parsePlayGroups(item) {
     }
     if (episodes.length) groups.push({ from, episodes })
   }
+  groups.sort((a, b) => scorePlayGroup(b.from, b.episodes[0]?.url) - scorePlayGroup(a.from, a.episodes[0]?.url))
   return groups
+}
+
+/** 同一集在其他线路上的备选地址 */
+export function altEpisodeUrls(groups, groupIndex, epIndex) {
+  const out = []
+  const seen = new Set()
+  const order = [groupIndex, ...groups.map((_, i) => i).filter((i) => i !== groupIndex)]
+  for (const gi of order) {
+    const ep = groups[gi]?.episodes?.[epIndex]
+    if (!ep?.url || seen.has(ep.url)) continue
+    seen.add(ep.url)
+    out.push({ from: groups[gi].from, url: ep.url, name: ep.name })
+  }
+  return out
 }
 
 export async function searchOne(source, keyword) {

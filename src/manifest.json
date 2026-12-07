@@ -45,6 +45,11 @@
     },
     "devServer": {
       "port": 5173
+    },
+    "optimization": {
+      "treeShaking": {
+        "enable": true
+      }
     }
   },
   "vueVersion": "3"

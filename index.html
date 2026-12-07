@@ -3,14 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="static/logo.svg">
+    <link rel="manifest" href="static/manifest.webmanifest">
+    <meta name="theme-color" content="#0b0b0f">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="LibreTV">
     <script>
       const coverSupport = 'CSS' in window && typeof CSS.supports === 'function' && (CSS.supports('top: env(a)')
   || CSS.supports('top: constant(a)'))
       document.write(
         `<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0${
   coverSupport ? ', viewport-fit=cover' : ''}" />`)
+      try {
+        const t = JSON.parse(localStorage.getItem('vod_ui_prefs_v1') || '{}').theme
+        const root = document.documentElement
+        if (t === 'light') {
+          root.dataset.theme = 'light'
+          root.style.setProperty('--bg', '#f4f2ee')
+          root.style.setProperty('--bg-card', '#ffffff')
+          root.style.setProperty('--bg-soft', '#ebe7e0')
+          root.style.setProperty('--text', '#1c1917')
+          root.style.setProperty('--text-muted', '#78716c')
+          root.style.setProperty('--accent', '#9a6b3f')
+          root.style.setProperty('--accent-bg', '#efe2d3')
+          root.style.setProperty('--border', 'rgba(28,25,23,.12)')
+          root.style.background = '#f4f2ee'
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', '#f4f2ee')
+        }
+      } catch (e) {}
     </script>
-    <title></title>
+    <title>LibreTV</title>
     <!--preload-links-->
     <!--app-context-->
   </head>

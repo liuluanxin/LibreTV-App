@@ -22,7 +22,7 @@ export default {
 
 <script module="art" lang="renderjs">
 import ArtplayerModule from 'artplayer'
-import { attachHls } from '../utils/player-engine.js'
+import { attachHls, isProbablyHls } from '../utils/player-engine.js'
 import { toProxy } from '../utils/net.js'
 
 const Artplayer = ArtplayerModule?.default || ArtplayerModule
@@ -38,6 +38,7 @@ function bag(el) {
       owner: null,
       latest: {},
       src: '',
+      loadToken: 0,
       holdTimer: null,
       baseRate: 1,
       holdBound: false,
@@ -50,6 +51,22 @@ function bag(el) {
 
 function rootEl(ownerInstance) {
   return ownerInstance && ownerInstance.$el ? ownerInstance.$el : null
+}
+
+/** ArtPlayer 只接受原生 div；uni-view 里再挂一层 host。 */
+function ensureHost(el) {
+  let host = el.querySelector?.(':scope > .art-host')
+  if (!host) {
+    // 兼容不支持 :scope 的 WebView
+    host = Array.from(el.children || []).find((n) => n.classList?.contains('art-host'))
+  }
+  if (!host) {
+    host = document.createElement('div')
+    host.className = 'art-host'
+    host.style.cssText = 'width:100%;height:100%;position:relative;background:#000;'
+    el.appendChild(host)
+  }
+  return host
 }
 
 export default {
@@ -82,6 +99,7 @@ export default {
     async load(el, cmd) {
       if (!cmd.url) return
       const b = bag(el)
+      const token = (b.loadToken = (b.loadToken || 0) + 1)
       b.baseRate = Number(cmd.rate) || 1
       if (b.player && (cmd.force || b.src !== cmd.url)) this.destroy(el)
       if (b.player) {
@@ -89,11 +107,13 @@ export default {
         return
       }
       b.src = cmd.url
+      const useHls = isProbablyHls(cmd.url)
       const player = new Artplayer({
-        container: el,
-        url: cmd.url,
-        type: /\.m3u8(\?|$)/i.test(cmd.url) ? 'm3u8' : 'video',
-        autoplay: true,
+        container: ensureHost(el),
+        url: useHls ? cmd.url : toProxy(cmd.url),
+        type: useHls ? 'm3u8' : 'video',
+        // 等 HLS 清单就绪再播，避免 "no supported sources"
+        autoplay: !useHls,
         lang: 'zh-cn',
         playbackRate: true,
         setting: true,
@@ -104,11 +124,18 @@ export default {
         mutex: true,
         isLive: !!cmd.live,
         theme: '#c4a574',
-        moreVideoAttr: { playsInline: true },
+        moreVideoAttr: {
+          playsInline: true,
+          'webkit-playsinline': true,
+        },
         customType: {
           m3u8: (video, url, art) => this.mountHls(el, video, url, art),
         },
       })
+      if (token !== b.loadToken) {
+        try { player.destroy(true) } catch (_) {}
+        return
+      }
       b.player = player
       player.on('video:timeupdate', () => {
         b.owner?.callMethod('onArtTime', {
@@ -122,6 +149,12 @@ export default {
         b.baseRate = player.playbackRate || b.baseRate
         b.owner?.callMethod('onArtRate', { rate: b.baseRate })
       })
+      // 吞掉源未就绪时的 play() 异常，避免控制台 Uncaught NotSupportedError
+      const video = player.template?.$video
+      if (video) {
+        const rawPlay = video.play.bind(video)
+        video.play = () => Promise.resolve(rawPlay()).catch(() => {})
+      }
       player.on('ready', () => {
         player.playbackRate = b.baseRate
         this.bindHold(el)
@@ -135,18 +168,27 @@ export default {
         try { art.hls.destroy() } catch (_) {}
         art.hls = null
       }
-      const hls = await attachHls(video, url, {
-        adFilter: b.latest.adFilter !== false,
-        segCache: b.latest.segCache !== false,
-      })
-      if (!hls) {
-        video.src = toProxy(url)
-        return
+      try {
+        const hls = await attachHls(video, url, {
+          adFilter: b.latest.adFilter !== false,
+          segCache: b.latest.segCache !== false,
+        })
+        if (!hls) {
+          video.src = toProxy(url)
+          try { await video.play() } catch (_) {}
+          return
+        }
+        art.hls = hls
+        art.once('destroy', () => {
+          try { hls.destroy() } catch (_) {}
+        })
+        try {
+          art.loading.show = false
+          await art.play()
+        } catch (_) {}
+      } catch (e) {
+        b.owner?.callMethod('onArtError', { message: e?.message || '这条线路播放失败，请换线路' })
       }
-      art.hls = hls
-      art.once('destroy', () => {
-        try { hls.destroy() } catch (_) {}
-      })
     },
     bindHold(el) {
       const b = bag(el)

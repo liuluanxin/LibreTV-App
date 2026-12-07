@@ -8,6 +8,23 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
 /** 本机开发代理专用：不校验上游证书。只影响这个 dev server，不改系统或公司网络。 */
+function proxyHeaders(targetUrl) {
+  const host = new URL(targetUrl).hostname
+  const headers = {
+    'user-agent': UA,
+    accept: '*/*',
+    referer: new URL(targetUrl).origin + '/',
+  }
+  if (/douban\.com$|doubanio\.com$/i.test(host)) {
+    headers.referer = 'https://movie.douban.com/'
+    headers.accept = 'application/json,text/plain,*/*'
+  }
+  if (/bgm\.tv$/i.test(host)) {
+    headers.referer = 'https://bgm.tv/'
+  }
+  return headers
+}
+
 function proxyGet(targetUrl, redirects = 0) {
   return new Promise((resolve, reject) => {
     const lib = targetUrl.startsWith('https:') ? https : http
@@ -15,11 +32,7 @@ function proxyGet(targetUrl, redirects = 0) {
       targetUrl,
       {
         rejectUnauthorized: false,
-        headers: {
-          'user-agent': UA,
-          accept: 'application/json,text/plain,*/*',
-          referer: new URL(targetUrl).origin + '/',
-        },
+        headers: proxyHeaders(targetUrl),
         timeout: 15000,
       },
       (up) => {

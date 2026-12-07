@@ -115,6 +115,7 @@ function sendArt(url) {
     type: 'load',
     url,
     live: true,
+    force: true,
     rate: 1,
     adFilter: false,
     segCache: false,
@@ -142,24 +143,24 @@ async function play(ch) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: #0b0b0f; color: #fff; }
+.page { min-height: 100vh; background: var(--bg, #0b0b0f); color: var(--text, #fff); }
 .player { width: 100%; height: 422rpx; background: #000; }
-.empty { display: flex; align-items: center; justify-content: center; color: #888; }
+.empty { display: flex; align-items: center; justify-content: center; color: var(--text-muted, #888); }
 .bar, .form { padding: 20rpx 24rpx; }
 .title { display: block; font-size: 32rpx; font-weight: 600; }
-.sub { display: block; margin-top: 6rpx; color: #9a93a3; font-size: 24rpx; }
+.sub { display: block; margin-top: 6rpx; color: var(--text-muted, #9a93a3); font-size: 24rpx; }
 .input {
   height: 72rpx; margin-bottom: 12rpx; padding: 0 16rpx;
-  background: #16161d; color: #fff; border-radius: 12rpx; font-size: 26rpx;
+  background: var(--bg-card, #16161d); color: var(--text, #fff); border-radius: 12rpx; font-size: 26rpx;
 }
 .groups { white-space: nowrap; padding: 0 24rpx 12rpx; }
 .chip, .row { display: inline-block; }
 .chip {
   padding: 10rpx 18rpx; margin-right: 10rpx; border-radius: 999rpx;
-  background: #18181f; color: #aaa; font-size: 24rpx;
+  background: var(--bg-card, #18181f); color: var(--text-muted, #aaa); font-size: 24rpx;
 }
-.chip.on { color: #f0d9b5; background: #3d2f24; }
-.row { display: flex; flex-direction: column; padding: 18rpx 24rpx; border-bottom: 1rpx solid rgba(255,255,255,.06); }
+.chip.on { color: var(--accent, #f0d9b5); background: var(--accent-bg, #3d2f24); }
+.row { display: flex; flex-direction: column; padding: 18rpx 24rpx; border-bottom: 1rpx solid var(--border, rgba(255,255,255,.06)); }
 .name { font-size: 28rpx; }
-.hint { padding: 40rpx 24rpx; color: #8b8494; font-size: 26rpx; }
+.hint { padding: 40rpx 24rpx; color: var(--text-muted, #8b8494); font-size: 26rpx; }
 </style>

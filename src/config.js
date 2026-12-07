@@ -3,7 +3,8 @@ export const DEFAULT_SOURCES = [
   { id: 'bfzy', name: '非凡影视', url: 'https://bfzyapi.com/api.php/provide/vod', enabled: true },
   { id: 'lzi', name: '量子资源', url: 'https://cj.lziapi.com/api.php/provide/vod', enabled: true },
   { id: 'hn', name: '红牛资源', url: 'https://www.hongniuzy2.com/api.php/provide/vod', enabled: true },
-  { id: 'js', name: '极速资源', url: 'https://jszyapi.com/api.php/provide/vod', enabled: true },
+  // 极速 CDN（vv.jisuzyv.com）当前对本机常返回 444/断开，默认关闭
+  { id: 'js', name: '极速资源', url: 'https://jszyapi.com/api.php/provide/vod', enabled: false },
   // 无尽/樱花当前对本机直连常返回 403，默认关闭，避免刷红和控制台噪音
   { id: 'wj', name: '无尽资源', url: 'https://api.wujinapi.me/api.php/provide/vod', enabled: false },
   { id: 'gs', name: '光速资源', url: 'https://api.guangsuapi.com/api.php/provide/vod', enabled: true },

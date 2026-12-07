@@ -16,7 +16,10 @@
       <text v-if="detail.content" class="plot">{{ detail.content }}</text>
 
       <view v-if="sources.length > 1" class="section">
-        <text class="label">换源（同名 {{ sources.length }} 个）</text>
+        <view class="label-row">
+          <text class="label">换源（同名 {{ sources.length }} 个）</text>
+          <text class="speed-btn" @click="runSpeed">{{ speeding ? '测速中…' : '跨源测速' }}</text>
+        </view>
         <scroll-view scroll-x class="tabs">
           <text
             v-for="(s, i) in sources"
@@ -24,7 +27,7 @@
             class="tab"
             :class="{ on: i === sourceIndex }"
             @click="switchSource(i)"
-          >{{ s.sourceName }}</text>
+          >{{ s.sourceName }}<text v-if="s.speedLabel" class="spd"> {{ s.speedLabel }}</text></text>
         </scroll-view>
       </view>
 
@@ -58,9 +61,10 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { fetchDetail } from '../utils/cms.js'
+import { fetchDetail, sortSources } from '../utils/cms.js'
 import { getProgress } from '../utils/history.js'
 import { markSourceSuccess, markSourceFailure } from '../utils/health.js'
+import { rankSourcesBySpeed } from '../utils/speed.js'
 
 const loading = ref(true)
 const error = ref('')
@@ -68,6 +72,7 @@ const detail = ref(null)
 const sources = ref([])
 const sourceIndex = ref(0)
 const groupIndex = ref(0)
+const speeding = ref(false)
 const groupPic = ref('')
 const preferEpIndex = ref(0)
 const preferFrom = ref('')
@@ -98,12 +103,13 @@ onLoad(async (query) => {
     return
   }
 
-  sources.value = group.sources
+  sources.value = sortSources(group.sources)
   groupPic.value = group.pic || ''
   titleName.value = group.name || ''
   preferFrom.value = group.preferFrom || ''
   preferEpIndex.value = Number(group.preferEpIndex) || 0
   preferPosition.value = Number(group.preferPosition) || 0
+  sourceIndex.value = 0
 
   const hist = getProgress(group.name)
   if (hist && !query.resume) {
@@ -155,8 +161,37 @@ async function switchSource(i) {
   await loadCurrent()
 }
 
+async function runSpeed() {
+  if (speeding.value || sources.value.length < 2) return
+  speeding.value = true
+  uni.showToast({ title: '正在跨源测速', icon: 'none' })
+  try {
+    const ranked = await rankSourcesBySpeed(sources.value, { epIndex: preferEpIndex.value || 0 })
+    sources.value = ranked
+    sourceIndex.value = 0
+    const best = ranked[0]
+    if (best?.detail) {
+      detail.value = best.detail
+      markSourceSuccess(best.sourceId)
+      groupIndex.value = 0
+      preferFrom.value = best.detail.groups?.[0]?.from || ''
+    } else {
+      await loadCurrent()
+    }
+    uni.showToast({
+      title: best?.speedOk ? `最快：${best.sourceName} ${best.speedLabel}` : '测速完成，可手动换源',
+      icon: 'none',
+    })
+  } catch (e) {
+    uni.showToast({ title: e?.message || '测速失败', icon: 'none' })
+  } finally {
+    speeding.value = false
+  }
+}
+
 function play(index) {
-  const group = detail.value.groups[groupIndex.value]
+  const groups = detail.value.groups
+  const group = groups[groupIndex.value]
   const s = activeSource.value
   const payload = {
     title: detail.value.name,
@@ -166,9 +201,14 @@ function play(index) {
     sourceUrl: s.sourceUrl,
     vodId: s.vodId,
     from: group.from,
+    groupIndex: groupIndex.value,
     index,
     position: index === preferEpIndex.value ? preferPosition.value : 0,
     episodes: group.episodes,
+    // 同源全部线路 + 同名片其他源，播放失败时自动换
+    allGroups: groups,
+    siblingSources: sources.value,
+    sourceIndex: sourceIndex.value,
   }
   uni.setStorageSync('player_payload', payload)
   uni.navigateTo({ url: '/pages/player' })
@@ -178,8 +218,8 @@ function play(index) {
 <style scoped>
 .page {
   min-height: 100vh;
-  background: #0b0b0f;
-  color: #f5f5f5;
+  background: var(--bg, #0b0b0f);
+  color: var(--text, #f5f5f5);
   padding: 24rpx;
   box-sizing: border-box;
 }
@@ -187,7 +227,7 @@ function play(index) {
 .center {
   padding: 120rpx 24rpx;
   text-align: center;
-  color: #9a93a3;
+  color: var(--text-muted, #9a93a3);
 }
 
 .head {
@@ -217,12 +257,12 @@ function play(index) {
 
 .line {
   font-size: 24rpx;
-  color: #9a93a3;
+  color: var(--text-muted, #9a93a3);
 }
 
 .prog {
   font-size: 24rpx;
-  color: #c4a574;
+  color: var(--accent, #c4a574);
 }
 
 .plot {
@@ -230,18 +270,35 @@ function play(index) {
   margin-top: 28rpx;
   font-size: 26rpx;
   line-height: 1.7;
-  color: #c9c3d1;
+  color: var(--text-muted, #c9c3d1);
 }
 
 .section {
   margin-top: 32rpx;
 }
 
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+
+.speed-btn {
+  font-size: 24rpx;
+  color: var(--accent, #c4a574);
+}
+
+.spd {
+  font-size: 20rpx;
+  opacity: 0.75;
+}
+
 .label {
   display: block;
   margin-bottom: 14rpx;
   font-size: 26rpx;
-  color: #c9c3d1;
+  color: var(--text-muted, #c9c3d1);
 }
 
 .tabs {
@@ -254,14 +311,14 @@ function play(index) {
   padding: 12rpx 24rpx;
   margin-right: 12rpx;
   border-radius: 999rpx;
-  background: #18181f;
-  color: #aaa;
+  background: var(--bg-card, #18181f);
+  color: var(--text-muted, #aaa);
   font-size: 24rpx;
 }
 
 .tab.on {
-  background: #3d2f24;
-  color: #f0d9b5;
+  background: var(--accent-bg, #3d2f24);
+  color: var(--accent, #f0d9b5);
 }
 
 .eps {
@@ -275,13 +332,13 @@ function play(index) {
   text-align: center;
   padding: 16rpx 18rpx;
   border-radius: 12rpx;
-  background: #16161d;
+  background: var(--bg-card, #16161d);
   font-size: 24rpx;
-  color: #eee;
+  color: var(--text, #eee);
 }
 
 .ep.on {
-  outline: 2rpx solid #c4a574;
-  color: #f0d9b5;
+  outline: 2rpx solid var(--accent, #c4a574);
+  color: var(--accent, #f0d9b5);
 }
 </style>
