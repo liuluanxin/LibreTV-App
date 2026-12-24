@@ -41,7 +41,7 @@ function initPlayer(videoUrl, sourceCode) {
         hotkey: true, mutex: true, volume: 0.7, screenshot: true, 
         preventClickToggle: false, airplay: true, chromecast: true,
         contextmenu: [
-            { text: '关于 LibreTV', link: 'https://github.com/LibreSpark/LibreTV' },
+            { text: '关于宇宙视频', link: 'https://github.com/LibreSpark/LibreTV' },
             { text: '问题反馈', click: () => window.open('https://github.com/LibreSpark/LibreTV/issues', '_blank') }
         ],
         video: {

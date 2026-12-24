@@ -1,4 +1,4 @@
-package com.libretv.app
+package com.spacetv.app
 
 import android.content.pm.ActivityInfo
 import android.os.Build
