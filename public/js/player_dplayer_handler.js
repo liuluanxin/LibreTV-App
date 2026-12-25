@@ -137,8 +137,10 @@ function initPlayer(videoUrl, sourceCode) {
 
         const urlParams = new URLSearchParams(window.location.search);
         const savedPosition = parseInt(urlParams.get('position') || '0');
+        let resumedPlayback = false;
         if (savedPosition > 10 && dp && dp.video && dp.video.duration > 0 && savedPosition < dp.video.duration - 2) {
             dp.seek(savedPosition); 
+            resumedPlayback = true;
             if(typeof showPositionRestoreHint === 'function') showPositionRestoreHint(savedPosition);
         } else {
             try {
@@ -148,11 +150,13 @@ function initPlayer(videoUrl, sourceCode) {
                     const progress = JSON.parse(progressStr);
                     if (progress && typeof progress.position === 'number' && progress.position > 10 && progress.position < dp.video.duration - 2) {
                         dp.seek(progress.position); 
+                        resumedPlayback = true;
                         if(typeof showPositionRestoreHint === 'function') showPositionRestoreHint(progress.position);
                     }
                 }
             } catch (e) { /* ignore */ }
         }
+        if (typeof applyIntroSkipAfterLoad === 'function') applyIntroSkipAfterLoad(resumedPlayback);
         
         // Enhanced autoplay logic
         if (autoplayEnabled && dp && dp.video && dp.video.paused) {

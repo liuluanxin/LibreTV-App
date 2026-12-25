@@ -10,6 +10,12 @@ function handleKeyboardShortcuts(e) {
     if (e.altKey && e.key === 'ArrowRight' && currentEpisodeIndex < currentEpisodes.length - 1) {
         playNextEpisode(); showShortcutHint('下一集', 'right'); e.preventDefault();
     }
+    if (e.shiftKey && (e.key === 'I' || e.key === 'i') && typeof markIntroEnd === 'function') {
+        markIntroEnd(); e.preventDefault();
+    }
+    if (e.shiftKey && (e.key === 'O' || e.key === 'o') && typeof markOutroStart === 'function') {
+        markOutroStart(); e.preventDefault();
+    }
 }
 
 function saveToHistory() {
@@ -409,8 +415,8 @@ function toggleControlsLock() {
     const fullscreenIcon = document.getElementById('fullscreenLockIcon');
     const fullscreenText = document.getElementById('fullscreenLockText');
     const fullscreenButton = document.getElementById('fullscreenLockBtn');
-    const lockedIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>';
-    const unlockedIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>';
+    const lockedIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"></path>';
+    const unlockedIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" transform="translate(-1.5 0)"></path>';
     if (fullscreenIcon) fullscreenIcon.innerHTML = controlsLocked ? lockedIcon : unlockedIcon;
     if (fullscreenText) fullscreenText.textContent = controlsLocked ? '解锁' : '锁定';
     if (fullscreenButton) {

@@ -886,23 +886,30 @@ html, body { /* Applied to html as well for full coverage */
 .fullscreen-lock-btn {
     display: none;
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
     z-index: 20;
     align-items: center;
-    gap: 6px;
-    padding: 8px 12px;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, 0.62);
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
     color: #fff;
-    font-size: 13px;
     line-height: 1;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .fullscreen-lock-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 22px;
+    height: 22px;
+}
+
+.fullscreen-lock-btn #fullscreenLockText {
+    display: none;
 }
 
 body.dplayer-custom-fullscreen-mode .fullscreen-lock-btn {

@@ -214,11 +214,12 @@ async function search() {
     }
 
     const requestId = ++currentSearchRequestId;
-    if (typeof openHomeSearch === 'function') openHomeSearch();
-    if (typeof showLoading === 'function') showLoading('正在搜索...');
     if (typeof saveSearchHistory === 'function') saveSearchHistory(query);
     sessionStorage.setItem('lastSearchQuery', query);
     sessionStorage.setItem('lastPageView', 'searchResults');
+    sessionStorage.removeItem('lastSearchResults');
+    if (typeof openHomeSearch === 'function') openHomeSearch();
+    if (typeof showLoading === 'function') showLoading('正在搜索...');
 
     const resultsAreaEl = document.getElementById('resultsArea');
     if (resultsAreaEl) resultsAreaEl.classList.remove('hidden');
@@ -430,7 +431,8 @@ function restoreSavedSearchResults() {
         const results = JSON.parse(raw);
         if (!Array.isArray(results)) return false;
         const input = document.getElementById('searchInput');
-        if (input) input.value = query;
+        const currentQuery = input ? input.value.trim() : '';
+        if (input && (!currentQuery || currentQuery === query)) input.value = query;
         const resultsAreaEl = document.getElementById('resultsArea');
         if (resultsAreaEl) resultsAreaEl.classList.remove('hidden');
         if (typeof setHomeSearchSuggestionsVisible === 'function') setHomeSearchSuggestionsVisible(false);

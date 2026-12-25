@@ -14,8 +14,8 @@
     <script src="js/theme.js?v=minefix1"></script>
     <script src="js/wakelock.js"></script>
     <script src="js/version-check.js"></script>
-    <link rel="stylesheet" href="css/styles.css?v=cleanup1">
-    <link rel="stylesheet" href="css/player.css">
+    <link rel="stylesheet" href="css/styles.css?v=lock1">
+    <link rel="stylesheet" href="css/player.css?v=intro1">
     <link rel="stylesheet" href="css/theme.css?v=minefix1">
     <link rel="stylesheet" href="css/cinema.css?v=cleanup1">
     <link rel="stylesheet" href="css/space-ui.css?v=csp1">
@@ -66,7 +66,7 @@
                 <div id="seekSwipeHint" class="seek-swipe-hint" aria-live="polite"></div>
                 <button type="button" id="fullscreenLockBtn" class="fullscreen-lock-btn" data-action="toggleControlsLock" aria-label="锁定控制">
                     <svg id="fullscreenLockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" transform="translate(-1.5 0)"></path>
                     </svg>
                     <span id="fullscreenLockText">锁定</span>
                 </button>
@@ -116,10 +116,23 @@
                         <input type="checkbox" id="autoplayToggle">
                         <span class="slider"></span>
                     </label>
+                    <span id="introSkipToggleWrap" class="flex items-center gap-1 ml-3" style="display:none;">
+                        <span class="text-gray-400 text-sm whitespace-nowrap">跳片头片尾</span>
+                        <label class="switch">
+                            <input type="checkbox" id="introSkipToggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </span>
                 </div>
                 
                 <!-- 把各种功能按钮放在右侧 - 在小屏幕上各自占一行 -->
                 <div class="flex flex-wrap justify-end gap-2">
+                    <button type="button" id="markIntroBtn" data-action="markIntroEnd" title="如果自动跳过的位置不准，可把当前时间记为片头结束，快捷键 Shift+I" class="px-3 py-1 bg-[#222] hover:bg-[#333] border border-[#333] rounded-lg transition-colors flex-shrink-0" style="display:none;">
+                        校正片头
+                    </button>
+                    <button type="button" id="markOutroBtn" data-action="markOutroStart" title="如果片尾跳转的位置不准，可在片尾开始时点这里，快捷键 Shift+O" class="px-3 py-1 bg-[#222] hover:bg-[#333] border border-[#333] rounded-lg transition-colors flex-shrink-0" style="display:none;">
+                        校正片尾
+                    </button>
                     <!-- 倒序排列按钮 -->
                     <button type="button" data-action="toggleEpisodeOrder" class="px-3 py-1 bg-[#222] hover:bg-[#333] border border-[#333] rounded-lg transition-colors flex items-center space-x-1 flex-shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" id="orderIcon" viewBox="0 0 20 20" fill="currentColor">
@@ -145,6 +158,9 @@
                         </svg>
                     </button>
                 </div>
+            </div>
+            <div id="introSkipControls" class="mt-2" style="display:none;">
+                <p id="introSkipHint" class="text-gray-400 text-sm">第一集不跳过，之后会自动跳过片头和片尾</p>
             </div>
         </div>
 
@@ -207,10 +223,11 @@
     <!-- Refactored Player Scripts -->
     <script src="js/player_vars.js"></script>
     <script src="js/player_ui_helpers.js?v=csp1"></script>
-    <script src="js/player_utils.js?v=history1"></script>
+    <script src="js/player_utils.js?v=lock1"></script>
     <script src="js/player_navigation.js?v=cleanup1"></script>
-    <script src="js/player_dplayer_handler.js?v=yuzhou1"></script>
-    <script src="js/player_core_logic.js?v=progress1"></script>
+    <script src="js/player_intro_skip.js?v=intro4"></script>
+    <script src="js/player_dplayer_handler.js?v=intro1"></script>
+    <script src="js/player_core_logic.js?v=intro1"></script>
     <script src="js/app_actions.js?v=csp1"></script>
 
     <script>

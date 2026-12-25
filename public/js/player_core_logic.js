@@ -99,6 +99,7 @@ function initializePageContent() {
     if(typeof renderEpisodes === 'function') renderEpisodes();
     if(typeof updateButtonStates === 'function') updateButtonStates();
     if(typeof updateOrderButton === 'function') updateOrderButton();
+    if(typeof updateIntroSkipUi === 'function') updateIntroSkipUi();
     
     setTimeout(() => { if(typeof setupProgressBarSeek === 'function') setupProgressBarSeek(); }, 1000);
     document.addEventListener('keydown', handleKeyboardShortcuts); // Assumes handleKeyboardShortcuts is in player_utils.js
@@ -167,6 +168,7 @@ function playEpisode(index) {
     if(typeof updateEpisodeInfo === 'function') updateEpisodeInfo();
     if(typeof updateButtonStates === 'function') updateButtonStates();
     if(typeof renderEpisodes === 'function') renderEpisodes();
+    if(typeof updateIntroSkipUi === 'function') updateIntroSkipUi();
     userClickedPosition = null; // from player_vars.js
     setTimeout(() => { if(typeof saveToHistory === 'function') saveToHistory(); }, 3000);
 }

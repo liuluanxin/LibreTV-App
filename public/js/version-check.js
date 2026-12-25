@@ -34,7 +34,7 @@ async function checkForUpdates() {
         console.log('[VersionCheck] window.APP_VERSION value:', window.APP_VERSION);
 
         // 获取当前版本
-        const currentVersion = window.APP_VERSION || (window.SITE_CONFIG && SITE_CONFIG.version) || "1.3.2";
+        const currentVersion = window.APP_VERSION || (window.SITE_CONFIG && SITE_CONFIG.version) || "1.3.3";
         
         let latestVersion;
         const VERSION_URL = {
