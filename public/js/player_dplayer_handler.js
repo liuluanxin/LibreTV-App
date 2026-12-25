@@ -47,7 +47,7 @@ function initPlayer(videoUrl, sourceCode) {
         video: {
             url: videoUrl,
             type: 'hls',
-            pic: 'image/nomedia.png',
+            pic: 'image/nomedia.png?v=yuzhou1',
             customType: {
                 hls: function(videoElement, playerInstance) { // Corrected parameters for DPlayer customType
                     if (currentHls && currentHls.destroy) { 

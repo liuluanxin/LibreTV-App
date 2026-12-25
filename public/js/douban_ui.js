@@ -3,7 +3,7 @@
 console.log('douban_ui.js loaded');
 
 const doubanCoverCache = new Map();
-const DOUBAN_COVER_PLACEHOLDER = 'image/nomedia.png';
+const DOUBAN_COVER_PLACEHOLDER = 'image/nomedia.png?v=yuzhou1';
 
 function normalizeDoubanCoverUrl(itemOrUrl) {
     let coverImage = '';

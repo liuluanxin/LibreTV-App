@@ -102,7 +102,7 @@ function renderSearchResults(results, options) {
                 <div class="flex h-full">
                     ${hasCover ? `
                     <div class="relative flex-shrink-0 search-card-img-container">
-                        <img src="image/nomedia.png" data-cover-url="${escapeHtml(coverUrl)}" alt="${safeName}"
+                        <img src="image/nomedia.png?v=yuzhou1" data-cover-url="${escapeHtml(coverUrl)}" alt="${safeName}"
                              class="h-full w-full object-cover transition-transform hover:scale-110"
                              loading="lazy" referrerpolicy="no-referrer">
                         <div class="absolute inset-0 bg-gradient-to-r from-black/30 to-transparent"></div>

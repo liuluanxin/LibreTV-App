@@ -35,7 +35,7 @@
     function updateThemeControls() {
         const mode = getThemeMode();
         const theme = document.documentElement.getAttribute('data-theme') || resolveTheme(mode);
-        document.querySelectorAll('[data-theme-mode]').forEach(function (button) {
+        document.querySelectorAll('.theme-mode-btn').forEach(function (button) {
             const active = button.getAttribute('data-theme-mode') === mode;
             button.classList.toggle('theme-mode-btn-active', active);
             button.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -103,7 +103,7 @@
     }
 
     function bindThemeControls() {
-        document.querySelectorAll('[data-theme-mode]').forEach(function (button) {
+        document.querySelectorAll('.theme-mode-btn').forEach(function (button) {
             if (button.dataset.themeBound === 'true') return;
             button.dataset.themeBound = 'true';
             button.addEventListener('click', function () {

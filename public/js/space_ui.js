@@ -304,7 +304,7 @@ function discoverCardHtml(item) {
     const cover = typeof normalizeDoubanCoverUrl === 'function' ? normalizeDoubanCoverUrl(item) : (item.cover || '');
     const rate = item.rate || item.rating || '';
     return '<button type="button" class="discover-hcard" data-action="douban-watch" data-title="' + safeTitle + '">' +
-        '<span class="discover-hcard-cover">' + (cover ? '<img src="image/nomedia.png" data-cover-url="' + (typeof escapeHtml === 'function' ? escapeHtml(cover) : cover) + '" alt="' + safeTitle + '">' : '') + '</span>' +
+        '<span class="discover-hcard-cover">' + (cover ? '<img src="image/nomedia.png?v=yuzhou1" data-cover-url="' + (typeof escapeHtml === 'function' ? escapeHtml(cover) : cover) + '" alt="' + safeTitle + '">' : '') + '</span>' +
         '<b>' + safeTitle + '</b><span>' + (rate ? ('★ ' + rate) : '热播') + '</span></button>';
 }
 
@@ -341,7 +341,7 @@ function fillDiscoverRank(button, items, fallbackTitle) {
         return;
     }
     const image = typeof normalizeDoubanCoverUrl === 'function' ? normalizeDoubanCoverUrl(item) : '';
-    cover.innerHTML = (image ? '<img src="image/nomedia.png" data-cover-url="' + (typeof escapeHtml === 'function' ? escapeHtml(image) : image) + '" alt="">' : '') +
+    cover.innerHTML = (image ? '<img src="image/nomedia.png?v=yuzhou1" data-cover-url="' + (typeof escapeHtml === 'function' ? escapeHtml(image) : image) + '" alt="">' : '') +
         '<span class="discover-rank-badge">' + fallbackTitle + '</span>';
     if (typeof hydrateCoverImages === 'function') hydrateCoverImages(cover);
 }

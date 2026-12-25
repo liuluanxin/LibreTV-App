@@ -142,6 +142,15 @@ html[data-theme="light"] .toggle-bg {
     border-color: #c5d2e3 !important;
 }
 
+html[data-theme="light"] .form-checkbox:checked,
+html[data-theme="light"] #yellowFilterToggle:checked + .toggle-bg,
+html[data-theme="light"] #adFilterToggle:checked + .toggle-bg,
+html[data-theme="light"] #doubanToggle:checked + .toggle-bg,
+html[data-theme="light"] #doubanApiModeToggle:checked + .toggle-bg {
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+}
+
 html[data-theme="light"] ::-webkit-scrollbar-track,
 html[data-theme="light"] #apiCheckboxes::-webkit-scrollbar-track {
     background: #e8eef6 !important;

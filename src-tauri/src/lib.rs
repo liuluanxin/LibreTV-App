@@ -411,7 +411,7 @@ async fn make_http_request(options: HttpRequestOptions) -> Result<HttpResponse, 
     let mut request_builder = client.request(method_for_reqwest.clone(), parsed_url).timeout(timeout_duration);
 
     let mut req_headers = HeaderMap::new();
-    req_headers.insert(USER_AGENT, HeaderValue::from_static("SpaceTV-TauriApp/1.3.0"));
+    req_headers.insert(USER_AGENT, HeaderValue::from_static("SpaceTV-TauriApp/1.3.1"));
 
     if let Some(h) = options.headers {
         for (key, value) in h {
