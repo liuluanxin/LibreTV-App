@@ -62,11 +62,12 @@ function closeHomeSearchIfOpen() {
 
 function closeCategoryViewIfOpen() {
     const categoryViewPage = document.getElementById('page-category-view');
-    if (!isAppElementVisible(categoryViewPage)) return false;
+    const homeChannelOpen = typeof isHomeChannelVisible === 'function' && isHomeChannelVisible();
+    if (!homeChannelOpen && !isAppElementVisible(categoryViewPage)) return false;
 
     const pageHome = document.getElementById('page-home');
     if (pageHome) pageHome.classList.remove('hidden');
-    categoryViewPage.classList.add('hidden');
+    if (categoryViewPage) categoryViewPage.classList.add('hidden');
 
     document.querySelectorAll('#bottomNav .nav-item').forEach(item => {
         item.classList.remove('active');
@@ -79,9 +80,14 @@ function closeCategoryViewIfOpen() {
     window.currentCategoryViewTag = '';
     window.currentCategoryViewType = '';
     window.currentCategorySourceConfig = null;
+    window.homeChannelOpen = false;
 
+    if (typeof showHomeMainFeed === 'function') showHomeMainFeed();
     if (typeof initHomePageDoubanContent === 'function') {
         initHomePageDoubanContent();
+    }
+    if (typeof renderDoubanTags === 'function' && window.homepageTopNavTags) {
+        renderDoubanTags(window.homepageTopNavTags, true);
     }
     window.scrollTo(0, 0);
     return true;
@@ -116,8 +122,14 @@ window.handleAppBack = function handleAppBack() {
     if (hideSearchResultsIfOpen()) return true;
     if (closeHomeSearchIfOpen()) return true;
     if (closeCategoryViewIfOpen()) return true;
+    if (typeof closeMineSection === 'function' && closeMineSection()) return true;
 
     const currentTab = getVisibleTabId();
+    if (currentTab === 'history' || currentTab === 'favorites' || currentTab === 'subscribe') {
+        if (typeof returnFromMineList === 'function') returnFromMineList();
+        else if (typeof navigateToTab === 'function') navigateToTab('settings');
+        return true;
+    }
     if (currentTab && currentTab !== 'home') {
         if (typeof navigateToTab === 'function') {
             navigateToTab('home');

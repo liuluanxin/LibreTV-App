@@ -91,12 +91,8 @@ function createFilterButton(text, filterKey, filterValue, isActive, clickHandler
 }
 
 function initDoubanFilterControls(containerId) {
-    const container = document.getElementById(containerId);
-    if (!container) {
-        console.error(`Filter container with id '${containerId}' not found.`);
-        return;
-    }
-    container.innerHTML = ''; 
+    const container = containerId ? document.getElementById(containerId) : null;
+    if (container) container.innerHTML = '';
     window.allButtonGroups = []; 
 
     const useOnlyOldApi = typeof isDoubanOldApiOnly === 'function' ? isDoubanOldApiOnly() : localStorage.getItem('doubanApiMode') !== 'true';
@@ -141,6 +137,11 @@ function initDoubanFilterControls(containerId) {
             };
         }
         window.currentSearchPageFilters.start = 0; 
+
+        if (!container) {
+            if (typeof renderLibraryChrome === 'function') renderLibraryChrome();
+            return;
+        }
 
         Object.keys(doubanFilterOptions).forEach(filterConfigKey => { 
             const filterGroupConfig = doubanFilterOptions[filterConfigKey];
@@ -190,12 +191,11 @@ function initDoubanFilterControls(containerId) {
             container.appendChild(groupDiv);
         });
     }
+    if (typeof renderLibraryChrome === 'function') renderLibraryChrome();
 }
 
 function initOldApiFilterUIWithMatchedButtons(containerId) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    container.innerHTML = ''; 
+    const container = containerId ? document.getElementById(containerId) : null;
 
     // Updated defaultFilters to reflect new defaults
     const defaultFilters = { 
@@ -249,6 +249,11 @@ function initOldApiFilterUIWithMatchedButtons(containerId) {
         // window.currentOldApiFilters.selectedTheme = '热门';
     }
 
+    if (!container) {
+        if (typeof renderLibraryChrome === 'function') renderLibraryChrome();
+        return;
+    }
+    container.innerHTML = '';
 
     const createOldApiButtonGroup = (label, options, currentSelectionInState, filterPropertyToUpdate, isPrimaryContentTypeGroup = false) => {
         const groupDiv = document.createElement('div');
@@ -427,6 +432,7 @@ function initOldApiFilterUIWithMatchedButtons(containerId) {
         // { name: '按排行榜', value: 'chart_top_list' } // Removed as per request
     ];
     createOldApiButtonGroup('排序方式', sortOptionsOldApi, window.currentOldApiFilters.sort, 'sort', false);
+    if (typeof renderLibraryChrome === 'function') renderLibraryChrome();
 }
 
 
@@ -558,7 +564,11 @@ async function applyOldApiFilters(isLoadingMore = false) {
     // "全部" is no longer a selectable state for selectedTheme.
     // selectedTheme will either be a specific tag (like "热门") or potentially empty if reset,
     // though the new default logic aims to keep it set (e.g. to "热门").
-    if (window.currentOldApiFilters.selectedTheme && window.currentOldApiFilters.selectedTheme !== '全部') {
+    if (window.currentOldApiFilters.selectedTheme && window.currentOldApiFilters.selectedTheme !== '全部' && window.currentOldApiFilters.selectedTheme !== '热门') {
+        finalApiTag = window.currentOldApiFilters.selectedTheme;
+    } else if (window.currentOldApiFilters.selectedRegion) {
+        finalApiTag = window.currentOldApiFilters.selectedRegion;
+    } else if (window.currentOldApiFilters.selectedTheme && window.currentOldApiFilters.selectedTheme !== '全部') {
         finalApiTag = window.currentOldApiFilters.selectedTheme;
     }
     // If selectedTheme is empty (e.g. due to an unexpected state or if '热门' was not found),

@@ -41,8 +41,10 @@ function playVideo(url, vod_name, sourceCode, episodeIndex = 0) {
     }
     
     const videoTitleForHistory = vod_name || currentVideoTitle;
+    const vodId = window.currentDetailId || '';
     const videoInfo = {
         title: videoTitleForHistory,
+        vodId: vodId,
         url: url,
         episodeIndex: episodeIndex,
         sourceName: sourceName,
@@ -59,7 +61,7 @@ function playVideo(url, vod_name, sourceCode, episodeIndex = 0) {
         console.warn("addToViewingHistory function not found.");
     }
     
-    const playerUrl = `player.html?url=${encodeURIComponent(url)}&title=${encodeURIComponent(videoTitleForHistory)}&index=${episodeIndex}&source=${encodeURIComponent(sourceName)}&source_code=${encodeURIComponent(sourceCode)}`;
+    const playerUrl = `player.html?url=${encodeURIComponent(url)}&title=${encodeURIComponent(videoTitleForHistory)}&index=${episodeIndex}&source=${encodeURIComponent(sourceName)}&source_code=${encodeURIComponent(sourceCode)}&id=${encodeURIComponent(vodId)}`;
     showVideoPlayer(playerUrl);
 }
 
@@ -68,23 +70,6 @@ function showVideoPlayer(url) {
     console.log('[AppNavigation] Navigating to player URL:', url);
     if (typeof savePageStateBeforePlayer === 'function') savePageStateBeforePlayer();
     window.location.href = url;
-}
-
-// 关闭播放器页面 (此函数不再由 player.js 中的 goBack 调用)
-// Kept for potential other uses or if legacy calls exist.
-function closeVideoPlayer() {
-    console.log('[AppNavigation] closeVideoPlayer called. With full page navigation for player, this function might be obsolete or behave differently.');
-    const resultsArea = document.getElementById('resultsArea');
-    if (resultsArea && resultsArea.classList.contains('hidden')) {
-        resultsArea.classList.remove('hidden');
-        console.log('[AppNavigation] Made resultsArea visible upon returning to index.html (if closeVideoPlayer is somehow still called).');
-    }
-
-    // resetSearchArea from app_event_listeners.js
-    if (typeof resetSearchArea === 'function') {
-        console.log('[AppNavigation] Calling resetSearchArea if closeVideoPlayer is still triggered.');
-        resetSearchArea();
-    }
 }
 
 // 播放上一集
@@ -105,11 +90,4 @@ function playNextEpisode(sourceCode) {
         const nextUrl = currentEpisodes[nextIndex];
         playVideo(nextUrl, currentVideoTitle, sourceCode, nextIndex);
     }
-}
-
-// 处理播放器加载错误
-function handlePlayerError() {
-    // hideLoading and showToast are assumed to be global or in ui.js
-    if (typeof hideLoading === 'function') hideLoading(); else console.log("Loading complete (error).");
-    if (typeof showToast === 'function') showToast('视频播放加载失败，请尝试其他视频源', 'error'); else console.error('Player load error.');
 }

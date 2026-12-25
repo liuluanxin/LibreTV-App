@@ -41,8 +41,8 @@ function initPlayer(videoUrl, sourceCode) {
         hotkey: true, mutex: true, volume: 0.7, screenshot: true, 
         preventClickToggle: false, airplay: true, chromecast: true,
         contextmenu: [
-            { text: '关于宇宙视频', link: 'https://github.com/LibreSpark/LibreTV' },
-            { text: '问题反馈', click: () => window.open('https://github.com/LibreSpark/LibreTV/issues', '_blank') }
+            { text: '关于宇宙', link: 'https://github.com/liuluanxin/spaceTV' },
+            { text: '问题反馈', click: () => window.open('https://github.com/liuluanxin/spaceTV/issues', '_blank') }
         ],
         video: {
             url: videoUrl,
@@ -163,13 +163,19 @@ function initPlayer(videoUrl, sourceCode) {
             });
         }
 
-        if(typeof setupProgressBarPreciseClicks === 'function') setupProgressBarPreciseClicks();
+        const defaultRate = parseFloat(localStorage.getItem('defaultPlaybackRate') || '1');
+        if (dp && dp.video && Number.isFinite(defaultRate) && defaultRate > 0) {
+            dp.video.playbackRate = defaultRate;
+        }
+        if(typeof setupProgressBarSeek === 'function') setupProgressBarSeek();
         setTimeout(saveToHistory, 3000);
         startProgressSaveInterval();
     });
 
     dp.on('error', function() { /* ... DPlayer error handling ... */ });
     setupLongPressSpeedControl();
+    if (typeof setupLandscapeSwipeSeek === 'function') setupLandscapeSwipeSeek();
+    if (typeof setupProgressBarSeek === 'function') setupProgressBarSeek();
     setupPlaybackSpeedDisplay(dp);
     dp.on('seeking', function() { /* ... seeking logic ... */ });
     dp.on('seeked', function() { /* ... seeked logic ... */ });
@@ -595,14 +601,14 @@ function initPlayer(videoUrl, sourceCode) {
 
         function rememberFullscreenHistory() {
             if (!isPhonePlayback() || pushedFullscreenHistory) return;
-            history.pushState({ libretvPlaybackFullscreen: true }, '');
+            history.pushState({ yuzhouPlaybackFullscreen: true }, '');
             pushedFullscreenHistory = true;
         }
 
         function clearFullscreenHistory() {
             if (!pushedFullscreenHistory) return;
             pushedFullscreenHistory = false;
-            if (history.state && history.state.libretvPlaybackFullscreen) {
+            if (history.state && history.state.yuzhouPlaybackFullscreen) {
                 ignoreNextFullscreenPopstate = true;
                 history.back();
             }
@@ -638,7 +644,7 @@ function initPlayer(videoUrl, sourceCode) {
             restorePortraitPlayback();
         });
 
-        dp.on('fullscreen', async () => { 
+        async function enterPlaybackFullscreen() {
             try {
                 document.body.classList.add('dplayer-custom-fullscreen-mode');
                 const playerHeaderOnEnter = document.querySelector('.player-header');
@@ -665,8 +671,9 @@ function initPlayer(videoUrl, sourceCode) {
                     syncLandscapeFallback();
                 }
             }
-        });
-        dp.on('fullscreen_cancel', async () => { 
+        }
+
+        async function leavePlaybackFullscreen() {
             try {
                 if (landscapeFallbackTimer) {
                     clearTimeout(landscapeFallbackTimer);
@@ -690,7 +697,31 @@ function initPlayer(videoUrl, sourceCode) {
                     document.exitFullscreen().catch(e => console.warn('Fallback document exit fullscreen failed:', e));
                 }
             }
-        });
+        }
+
+        dp.on('fullscreen', enterPlaybackFullscreen);
+        dp.on('webfullscreen', enterPlaybackFullscreen);
+        dp.on('fullscreen_cancel', leavePlaybackFullscreen);
+        dp.on('webfullscreen_cancel', leavePlaybackFullscreen);
+
+        const browserFullButton = (dp.template && dp.template.browserFullButton) || document.querySelector('.dplayer-full-icon');
+        if (browserFullButton && browserFullButton.dataset.phoneFullscreenBound !== '1') {
+            browserFullButton.dataset.phoneFullscreenBound = '1';
+            browserFullButton.addEventListener('click', function(event) {
+                if (!isPhonePlayback()) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (isPlayerFullscreen()) {
+                    cancelPlayerFullscreen();
+                    return;
+                }
+                if (dp.fullScreen && typeof dp.fullScreen.request === 'function') {
+                    dp.fullScreen.request('web');
+                } else {
+                    enterPlaybackFullscreen();
+                }
+            }, true);
+        }
     })();
 }
 

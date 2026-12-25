@@ -83,6 +83,7 @@ window.categoryItemsPerPage = 20; // Adjusted to 20 as per user observation for 
 window.isLoadingCategoryItems = false;
 window.noMoreCategoryItems = false;
 window.currentCategorySourceConfig = null; // To store source config for category view
+window.homeChannelOpen = false;
 
 // For Home Page Waterfall
 window.homePageActiveTags = []; 
@@ -156,19 +157,19 @@ async function loadNextBatchOfHomePageTags() {
         window.homePageCurrentTagIndex++;
 
         const section = document.createElement('div');
-        section.className = 'home-tag-section py-4';
+        section.className = 'home-tag-section';
         const titleContainer = document.createElement('div');
-        titleContainer.className = 'flex justify-between items-center px-1 mb-3';
+        titleContainer.className = 'home-section-head';
         const titleElement = document.createElement('h2');
-        titleElement.className = 'text-xl font-semibold text-white';
         titleElement.textContent = tagConfig.title;
         titleContainer.appendChild(titleElement);
         
         // "更多" button logic - only show if not a chart or if chart has a category view equivalent
         if (!tagConfig.isChart || (tagConfig.isChart && tagConfig.typeForCatView)) {
             const moreButton = document.createElement('button');
-            moreButton.className = 'cinema-more text-sm transition-colors';
-            moreButton.innerHTML = '查看更多 &rarr;';
+            moreButton.className = 'cinema-more';
+            moreButton.setAttribute('aria-label', '查看更多');
+            moreButton.innerHTML = '›';
             moreButton.onclick = () => {
                 // For charts, typeForCatView should be the genre name like "剧情"
                 // For other tags, tagConfig.type is usually '电影' or '电视剧' or a specific content type like '动画'
@@ -251,8 +252,13 @@ async function loadNextBatchOfHomePageTags() {
                     carouselTrack.innerHTML = `<div class="text-red-400 p-4">UI Error</div>`;
                 }
                 const hero = document.getElementById('home-hero');
-                if (hero && hero.querySelector('.cinema-hero-placeholder') && typeof renderHomeHero === 'function') {
+                if (hero && hero.querySelector('.cinema-hero-placeholder') && typeof renderHomeHeroCarousel === 'function') {
+                    renderHomeHeroCarousel(data.subjects, tagConfig.title);
+                } else if (hero && hero.querySelector('.cinema-hero-placeholder') && typeof renderHomeHero === 'function') {
                     renderHomeHero(data.subjects[0], tagConfig.title);
+                }
+                if (typeof placeContinueWatchingAfterHot === 'function') {
+                    placeContinueWatchingAfterHot();
                 }
             } else {
                 carouselTrack.innerHTML = `<div class="text-gray-400 p-4">${tagConfig.title}: 暂无内容</div>`;
@@ -308,6 +314,9 @@ function initHomePageDoubanContent() {
     window.homePageActiveTags = [];
     const currentMovieOrTvType = window.doubanMovieTvCurrentSwitch === 'movie' ? '电影' : '电视剧';
     const newApiSortMap = { '热度': 'T', '时间': 'R', '评分': 'S' };
+
+    window.homePageActiveTags.push({ title: '热门推荐', apiTag: '热门', apiSort: 'recommend', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
+    window.homePageActiveTags.push({ title: '最新上线', apiTag: '最新', apiSort: 'time', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
 
     // Chart sections that used top_list API are removed from here.
     // const chartSectionsToAdd = [
@@ -402,9 +411,6 @@ function initHomePageDoubanContent() {
         }
     });
     
-    window.homePageActiveTags.push({ title: '热门推荐', apiTag: '热门', apiSort: 'recommend', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
-    window.homePageActiveTags.push({ title: '热门推荐', apiTag: '热门', apiSort: 'recommend', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
-    window.homePageActiveTags.push({ title: '最新上线', apiTag: '最新', apiSort: 'time', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
     
     // Helper function to generate a unique key for a tag's data source
     function getTagSourceKey(tagInfo) {
@@ -460,12 +466,12 @@ function initHomePageDoubanContent() {
                 // The current loop order might matter. Let's log which one is kept.
                 // If `movieChartNames` are processed before the manually added "热门推荐", "正在热映" would be `existingTag`.
                 // If "热门推荐" (title) is less desirable than `existingTag.title` for the same key, we keep `existingTag`.
-                if (tagInfo.title === '热门推荐' && existingTag.title !== '热门推荐') { // Example: if '正在热映' was already added for the same key
-                    console.log(`[Douban Home Dedupe] Skipping generic "热门推荐" as "${existingTag.title}" already covers key "${sourceKey}".`);
-                } else if (existingTag.title === '热门推荐' && tagInfo.title !== '热门推荐') { // Example: if "热门推荐" was first, and now "正在热映" comes for same key
-                     console.log(`[Douban Home Dedupe] Replacing generic "${existingTag.title}" with more specific "${tagInfo.title}" for key "${sourceKey}".`);
-                     finalHomePageActiveTags[existingEntry.index] = tagInfo;
-                     seenSourceKeys.set(sourceKey, { index: existingEntry.index, title: tagInfo.title, useNewApi: tagInfo.useNewApi });
+                if (existingTag.title === '热门推荐' || existingTag.title === '最新上线') {
+                    console.log(`[Douban Home Dedupe] Keeping lead section "${existingTag.title}" over "${tagInfo.title}" for key "${sourceKey}".`);
+                } else if (tagInfo.title === '热门推荐' || tagInfo.title === '最新上线') {
+                    console.log(`[Douban Home Dedupe] Replacing "${existingTag.title}" with lead section "${tagInfo.title}" for key "${sourceKey}".`);
+                    finalHomePageActiveTags[existingEntry.index] = tagInfo;
+                    seenSourceKeys.set(sourceKey, { index: existingEntry.index, title: tagInfo.title, useNewApi: tagInfo.useNewApi });
                 } else {
                     console.log(`[Douban Home Dedupe] Keeping existing "${existingTag.title}" over "${tagInfo.title}" for key "${sourceKey}" (same API type, no strong preference or first one encountered).`);
                 }
@@ -513,6 +519,19 @@ function initHomePageDoubanContent() {
             sessionStorage.setItem(RUSTYTV_SHUFFLED_TAG_ORDER_KEY, JSON.stringify(titlesToStore));
             console.log('[Douban Home] Shuffled tags and stored order for this session.');
         }
+        const leadTitles = ['热门推荐', '最新上线'];
+        const leadTags = [];
+        leadTitles.forEach(title => {
+            const index = window.homePageActiveTags.findIndex(tag => tag.title === title);
+            if (index >= 0) leadTags.push(window.homePageActiveTags.splice(index, 1)[0]);
+        });
+        if (!leadTags.some(tag => tag.title === '热门推荐')) {
+            leadTags.unshift({ title: '热门推荐', apiTag: '热门', apiSort: 'recommend', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
+        }
+        if (!leadTags.some(tag => tag.title === '最新上线')) {
+            leadTags.push({ title: '最新上线', apiTag: '最新', apiSort: 'time', type: window.doubanMovieTvCurrentSwitch, useNewApi: false });
+        }
+        window.homePageActiveTags = leadTags.concat(window.homePageActiveTags);
         // If window.homePageActiveTags is empty, do nothing regarding shuffle/storage.
     } catch (e) {
         console.error('[Douban Home] Error handling shuffled tag order:', e);
@@ -614,12 +633,12 @@ function initDouban(options = {}) {
     const newApiSortMap = { '热度': 'T', '时间': 'R', '评分': 'S' };
 
     window.homepageTopNavTags = [
-        { title: '推荐', home: true },
-        { title: '电影', typeForCatView: 'movie', apiTag: '热门', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '电影', sort: newApiSortMap['评分'] } },
-        { title: '剧集', typeForCatView: 'tv', apiTag: '热门', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '电视剧', sort: newApiSortMap['热度'] } },
-        { title: '热门', typeForCatView: 'movie', apiTag: '热门', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '电影', sort: newApiSortMap['热度'] } },
-        { title: '新上线', typeForCatView: 'movie', apiTag: '最新', apiSort: 'time', useNewApi: true, apiParams: { tags: '电影', sort: newApiSortMap['时间'] } },
-        { title: '经典', typeForCatView: 'movie', apiTag: '经典', apiSort: 'rank', useNewApi: true, apiParams: { tags: '电影', genres: '经典', sort: newApiSortMap['评分'] } }
+        { title: '首页', home: true },
+        { title: '电视剧', typeForCatView: 'tv', apiTag: '热门', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '电视剧', sort: newApiSortMap['热度'] } },
+        { title: '电影', typeForCatView: 'movie', apiTag: '热门', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '电影', sort: newApiSortMap['热度'] } },
+        { title: '综艺', typeForCatView: '综艺', apiTag: '综艺', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '综艺', sort: newApiSortMap['热度'] } },
+        { title: '动漫', typeForCatView: '动画', apiTag: '动画', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '动画', sort: newApiSortMap['热度'] } },
+        { title: '短剧', typeForCatView: '短片', apiTag: '短片', apiSort: 'recommend', useNewApi: true, apiParams: { tags: '短片', sort: newApiSortMap['热度'] } }
     ];
 
 
@@ -630,7 +649,17 @@ function initDouban(options = {}) {
         console.error('renderDoubanTags not found in initDouban');
     }
     
-    if (isFirstLoadOrForceMain || document.getElementById('page-home').classList.contains('hidden') || !document.getElementById('page-category-view')?.classList.contains('hidden')) {
+    if (isFirstLoadOrForceMain) {
+        if (typeof showHomeMainFeed === 'function') showHomeMainFeed();
+        initHomePageDoubanContent();
+    } else if (window.doubanCurrentTag && window.doubanCurrentTag !== '__HOME__' && window.doubanCurrentTag !== '首页') {
+        const activeTagConfig = (window.homepageTopNavTags || []).find(tag => tag.title === window.doubanCurrentTag);
+        if (activeTagConfig && typeof openHomeChannel === 'function') {
+            openHomeChannel(activeTagConfig);
+        } else {
+            initHomePageDoubanContent();
+        }
+    } else if (document.getElementById('page-home').classList.contains('hidden') || !document.getElementById('page-category-view')?.classList.contains('hidden')) {
         initHomePageDoubanContent(); 
     }
     
@@ -638,7 +667,94 @@ function initDouban(options = {}) {
     sessionStorage.setItem('doubanState', JSON.stringify({ doubanType: window.doubanMovieTvCurrentSwitch, selectedTag: tagToSave }));
 }
 
+function isHomeChannelVisible() {
+    const homePage = document.getElementById('page-home');
+    const channelFeed = document.getElementById('home-channel-feed');
+    return !!(homePage && !homePage.classList.contains('hidden') && channelFeed && !channelFeed.classList.contains('hidden'));
+}
+
+function showHomeMainFeed() {
+    window.homeChannelOpen = false;
+    window.doubanCurrentTag = '__HOME__';
+    const mainFeed = document.getElementById('home-main-feed');
+    const channelFeed = document.getElementById('home-channel-feed');
+    if (mainFeed) mainFeed.classList.remove('hidden');
+    if (channelFeed) channelFeed.classList.add('hidden');
+}
+
+function openHomeChannel(tagConfig) {
+    if (!tagConfig || tagConfig.home) {
+        showHomeMainFeed();
+        if (typeof initHomePageDoubanContent === 'function') initHomePageDoubanContent();
+        return;
+    }
+
+    const pageHome = document.getElementById('page-home');
+    const categoryViewPage = document.getElementById('page-category-view');
+    const mainFeed = document.getElementById('home-main-feed');
+    const channelFeed = document.getElementById('home-channel-feed');
+    const gridEl = document.getElementById('home-channel-grid');
+    const spinner = document.getElementById('home-channel-spinner');
+
+    document.querySelectorAll('.page-content').forEach(page => {
+        if (page.id !== 'page-home') page.classList.add('hidden');
+    });
+    if (pageHome) pageHome.classList.remove('hidden');
+    if (categoryViewPage) categoryViewPage.classList.add('hidden');
+    if (mainFeed) mainFeed.classList.add('hidden');
+    if (channelFeed) channelFeed.classList.remove('hidden');
+
+    document.querySelectorAll('#bottomNav .nav-item').forEach(item => {
+        item.classList.remove('active');
+        if (item.dataset.page === 'home') item.classList.add('active');
+    });
+    sessionStorage.setItem('activeTab', 'home');
+    sessionStorage.setItem('previousTab', 'home');
+
+    window.homeChannelOpen = true;
+    window.categoryLoadToken = (window.categoryLoadToken || 0) + 1;
+    window.doubanCurrentTag = tagConfig.title;
+    window.currentCategoryViewTag = tagConfig.title;
+    window.currentCategoryViewType = tagConfig.typeForCatView;
+    window.currentCategorySourceConfig = tagConfig;
+    window.currentCategoryPageStart = 0;
+    window.isLoadingCategoryItems = false;
+    window.noMoreCategoryItems = false;
+    if (gridEl) gridEl.innerHTML = '';
+    if (spinner) {
+        spinner.classList.remove('hidden');
+        spinner.innerHTML = '<p>正在加载...</p>';
+    }
+    sessionStorage.setItem('doubanState', JSON.stringify({
+        doubanType: window.doubanMovieTvCurrentSwitch,
+        selectedTag: tagConfig.title
+    }));
+    loadMoreCategoryItems(true);
+    window.scrollTo(0, 0);
+}
+
+function getActiveCategorySurface() {
+    if (isHomeChannelVisible()) {
+        return {
+            page: document.getElementById('page-home'),
+            grid: document.getElementById('home-channel-grid'),
+            spinner: document.getElementById('home-channel-spinner')
+        };
+    }
+    const categoryViewPage = document.getElementById('page-category-view');
+    if (categoryViewPage && !categoryViewPage.classList.contains('hidden')) {
+        return {
+            page: categoryViewPage,
+            grid: document.getElementById('category-items-grid'),
+            spinner: document.getElementById('category-loading-spinner')
+        };
+    }
+    return null;
+}
+
 function navigateToCategoryView(categoryName, type, sourceConfig = null) {
+    window.homeChannelOpen = false;
+    window.categoryLoadToken = (window.categoryLoadToken || 0) + 1;
     document.querySelectorAll('.page-content').forEach(p => {
         if (p.id !== 'page-category-view') { 
             p.classList.add('hidden');
@@ -682,17 +798,18 @@ function navigateToCategoryView(categoryName, type, sourceConfig = null) {
 }
 
 async function loadMoreCategoryItems(isInitialLoad = false) {
-    const categoryViewPage = document.getElementById('page-category-view');
+    const surface = getActiveCategorySurface();
     const sourceTagConfig = window.currentCategorySourceConfig; 
 
-    if (!categoryViewPage || categoryViewPage.classList.contains('hidden')) {
+    if (!surface || !surface.page) {
         window.isLoadingCategoryItems = false;
         return;
     }
     if (window.isLoadingCategoryItems || window.noMoreCategoryItems) return;
 
     window.isLoadingCategoryItems = true;
-    const spinner = document.getElementById('category-loading-spinner');
+    const requestToken = window.categoryLoadToken || 0;
+    const spinner = surface.spinner;
     if (spinner) spinner.classList.remove('hidden');
 
     let url;
@@ -754,6 +871,10 @@ async function loadMoreCategoryItems(isInitialLoad = false) {
         } else {
             data = await fetchDoubanData(url); 
         }
+
+        if (requestToken !== (window.categoryLoadToken || 0)) {
+            return;
+        }
         
         if (!data || !data.subjects || !Array.isArray(data.subjects)) {
             console.error("Invalid data structure for category items:", data);
@@ -764,29 +885,34 @@ async function loadMoreCategoryItems(isInitialLoad = false) {
         }
 
         if (typeof renderCategoryGridCards === 'function') { 
-            renderCategoryGridCards(data, document.getElementById('category-items-grid'));
+            renderCategoryGridCards(data, surface.grid);
         } else {
             console.error('renderCategoryGridCards function not found');
         }
 
-        if (data.subjects.length < window.categoryItemsPerPage) {
+        if (data.subjects.length === 0 && isInitialLoad) {
+             window.noMoreCategoryItems = true;
+             if (spinner) spinner.classList.add('hidden');
+        } else if (data.subjects.length < window.categoryItemsPerPage) {
             window.noMoreCategoryItems = true;
             if (spinner) spinner.innerHTML = '<p class="text-gray-500">没有更多内容了</p>';
-        } else if (data.subjects.length === 0 && isInitialLoad) { 
-             window.noMoreCategoryItems = true;
-             if (spinner) spinner.innerHTML = '<p class="text-gray-500">此分类下暂无内容</p>';
         }
         window.currentCategoryPageStart += data.subjects.length; 
     } catch (error) {
+        if (requestToken !== (window.categoryLoadToken || 0)) {
+            return;
+        }
         console.error("Error loading category items:", error);
         if (spinner) spinner.innerHTML = '<p class="text-red-500">加载失败，请稍后重试</p>';
         window.noMoreCategoryItems = true; 
     } finally {
-        window.isLoadingCategoryItems = false;
-        if (window.noMoreCategoryItems && spinner && spinner.innerHTML.includes('加载更多')) {
-            // No change needed if already showing "no more"
-        } else if (!window.noMoreCategoryItems && spinner) {
-             spinner.classList.add('hidden'); 
+        if (requestToken === (window.categoryLoadToken || 0)) {
+            window.isLoadingCategoryItems = false;
+            if (window.noMoreCategoryItems && spinner && spinner.innerHTML.includes('加载更多')) {
+                // Keep the end-of-list message.
+            } else if (!window.noMoreCategoryItems && spinner) {
+                spinner.classList.add('hidden');
+            }
         }
     }
 }
@@ -805,7 +931,7 @@ function handleScroll() {
     const homePage = document.getElementById('page-home');
     const filterPage = document.getElementById('page-filter');
 
-    if (categoryViewPage && !categoryViewPage.classList.contains('hidden')) {
+    if ((categoryViewPage && !categoryViewPage.classList.contains('hidden')) || isHomeChannelVisible()) {
         loadMoreCategoryItems(false);
     } else if (homePage && !homePage.classList.contains('hidden') && localStorage.getItem('doubanEnabled') === 'true') {
         if (!window.isLoadingHomePageItems && !window.noMoreHomePageTags) {
@@ -824,16 +950,3 @@ function handleScroll() {
 // Listen on both window and document to maximize compatibility
 window.addEventListener('scroll', handleScroll, { passive: true });
 document.addEventListener('scroll', handleScroll, { passive: true });
-
-function showTagManageModal() { 
-    console.warn("showTagManageModal called - UI for this needs to be ensured or created.");
-}
-function addTag(tag) { 
-    console.warn("addTag called - UI for this needs to be ensured or created.");
-}
-function deleteTag(tag) { 
-    console.warn("deleteTag called - UI for this needs to be ensured or created.");
-}
-function resetTagsToDefault() { 
-    console.warn("resetTagsToDefault called - UI for this needs to be ensured or created.");
-}

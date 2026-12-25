@@ -34,35 +34,22 @@ async function checkForUpdates() {
         console.log('[VersionCheck] window.APP_VERSION value:', window.APP_VERSION);
 
         // 获取当前版本
-        const currentVersion = window.APP_VERSION || "unknown_local_version"; // 直接从全局变量获取
+        const currentVersion = window.APP_VERSION || (window.SITE_CONFIG && SITE_CONFIG.version) || "1.3.0";
         
-        // 获取最新版本
         let latestVersion;
         const VERSION_URL = {
-            PROXY: 'https://raw.ihtw.moe/raw.githubusercontent.com/LibreSpark/LibreTV/main/VERSION.txt',
-            DIRECT: 'https://raw.githubusercontent.com/LibreSpark/LibreTV/main/VERSION.txt'
+            RELEASE: 'https://api.github.com/repos/liuluanxin/spaceTV/releases/latest',
+            DIRECT: 'https://raw.githubusercontent.com/liuluanxin/spaceTV/main/public/VERSION.txt'
         };
-        const FETCH_TIMEOUT = 1500;
         
         try {
-            // 尝试使用代理URL获取最新版本
-            const proxyPromise = fetchVersion(VERSION_URL.PROXY, '代理请求失败');
-            const timeoutPromise = new Promise((_, reject) => 
-                setTimeout(() => reject(new Error('代理请求超时')), FETCH_TIMEOUT)
-            );
-            
-            latestVersion = await Promise.race([proxyPromise, timeoutPromise]);
-            console.log('通过代理服务器获取版本成功');
+            const releaseResponse = await fetch(VERSION_URL.RELEASE, { headers: { Accept: 'application/vnd.github+json' } });
+            if (!releaseResponse.ok) throw new Error('获取最新版本失败');
+            const releaseData = await releaseResponse.json();
+            latestVersion = String(releaseData.tag_name || '').replace(/^v/i, '');
+            if (!latestVersion) throw new Error('最新版本号为空');
         } catch (error) {
-            console.log('代理请求失败，尝试直接请求:', error.message);
-            try {
-                // 代理失败后尝试直接获取
-                latestVersion = await fetchVersion(VERSION_URL.DIRECT, '获取最新版本失败');
-                console.log('直接请求获取版本成功');
-            } catch (directError) {
-                console.error('所有版本检查请求均失败:', directError);
-                throw new Error('无法获取最新版本信息');
-            }
+            latestVersion = await fetchVersion(VERSION_URL.DIRECT, '获取最新版本失败');
         }
         
         console.log('当前版本:', currentVersion);
@@ -76,7 +63,7 @@ async function checkForUpdates() {
         return {
             current: cleanCurrentVersion,
             latest: cleanLatestVersion,
-            hasUpdate: parseInt(cleanLatestVersion) > parseInt(cleanCurrentVersion),
+            hasUpdate: compareAppVersions(cleanLatestVersion, cleanCurrentVersion) > 0,
             currentFormatted: formatVersion(cleanCurrentVersion),
             latestFormatted: formatVersion(cleanLatestVersion)
         };
@@ -84,6 +71,25 @@ async function checkForUpdates() {
         console.error('版本检测出错:', error);
         throw error;
     }
+}
+
+function compareAppVersions(left, right) {
+    const parse = function (value) {
+        return String(value || '').replace(/^v/i, '').split('.').map(function (part) {
+            const numeric = parseInt(part, 10);
+            return Number.isFinite(numeric) ? numeric : 0;
+        });
+    };
+    const leftParts = parse(left);
+    const rightParts = parse(right);
+    const length = Math.max(leftParts.length, rightParts.length);
+    for (let index = 0; index < length; index += 1) {
+        const leftValue = leftParts[index] || 0;
+        const rightValue = rightParts[index] || 0;
+        if (leftValue > rightValue) return 1;
+        if (leftValue < rightValue) return -1;
+    }
+    return 0;
 }
 
 // 格式化版本号为可读形式 (yyyyMMddhhmm -> yyyy-MM-dd hh:mm)
@@ -150,7 +156,7 @@ function addVersionInfoToFooter() {
                 const updateBtn = versionElement.querySelector('span');
                 if (updateBtn) {
                     updateBtn.addEventListener('click', () => {
-                        window.open('https://github.com/LibreSpark/LibreTV', '_blank');
+                        window.open('https://github.com/liuluanxin/spaceTV/releases/latest', '_blank');
                     });
                 }
             }, 100);

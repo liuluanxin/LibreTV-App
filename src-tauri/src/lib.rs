@@ -34,9 +34,9 @@ static API_SITES_CONFIG: Lazy<HashMap<String, ApiSourceInfo>> = Lazy::new(|| {
     
     // Example entry (need to populate all from config.js)
     m.insert("dyttzy".to_string(), ApiSourceInfo {
-        api_base_url: "http://caiji.dyttzyapi.com".to_string(),
+        api_base_url: "https://caiji.dyttzyapi.com".to_string(),
         name: "电影天堂资源".to_string(),
-        detail_base_url: Some("http://caiji.dyttzyapi.com".to_string()), // Assuming it's JSON, or specific HTML base
+        detail_base_url: Some("https://caiji.dyttzyapi.com".to_string()), // Assuming it's JSON, or specific HTML base
         api_type: ApiType::Json, // Assuming JSON, adjust if it's HTML scraping for detail
         search_path: None, // Uses default
         detail_path: None, // Uses default
@@ -195,25 +195,6 @@ static API_PATH_DEFAULTS: Lazy<ApiPathConfig> = Lazy::new(|| ApiPathConfig {
 
 // --- New Tauri Commands for API access ---
 
-#[derive(Serialize, Deserialize, Debug)]
-struct SearchResultItem {
-    // Define fields based on what the JS expects in the 'list' array
-    // e.g., vod_id, vod_name, vod_pic, type_name, vod_remarks, etc.
-    // For now, we'll assume the body from make_http_request is a JSON string
-    // that the frontend can parse directly. If we need to process it in Rust,
-    // we'd define more specific structs here.
-    // This command will return the raw JSON string body for now.
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-struct SearchResponse {
-    code: u16,
-    msg: Option<String>,
-    list: serde_json::Value, // Assuming list can be any array of objects
-                             // Or define a Vec<SearchResultItem> if item structure is fixed
-}
-
-
 #[tauri::command]
 async fn search_videos(
     query: String,
@@ -371,23 +352,39 @@ fn is_blocked_request_url(url: &str) -> Result<reqwest::Url, HttpError> {
             });
         }
         if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-            let blocked = match ip {
-                std::net::IpAddr::V4(v4) => {
-                    v4.is_loopback() || v4.is_private() || v4.is_unspecified() || v4.is_link_local() || v4.is_broadcast()
-                }
-                std::net::IpAddr::V6(v6) => {
-                    v6.is_loopback() || v6.is_unspecified() || v6.is_unique_local() || v6.is_unicast_link_local()
-                }
-            };
-            if blocked {
+            if is_blocked_ip(ip) {
                 return Err(HttpError {
                     error: "Private or local addresses are not allowed".to_string(),
                     details: None,
                 });
             }
+        } else if host_resolves_to_blocked_ip(&host_lower) {
+            return Err(HttpError {
+                error: "Private or local addresses are not allowed".to_string(),
+                details: None,
+            });
         }
     }
     Ok(parsed)
+}
+
+fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            v4.is_loopback() || v4.is_private() || v4.is_unspecified() || v4.is_link_local() || v4.is_broadcast()
+        }
+        std::net::IpAddr::V6(v6) => {
+            v6.is_loopback() || v6.is_unspecified() || v6.is_unique_local() || v6.is_unicast_link_local()
+        }
+    }
+}
+
+fn host_resolves_to_blocked_ip(host: &str) -> bool {
+    use std::net::ToSocketAddrs;
+    match (host, 0).to_socket_addrs() {
+        Ok(addrs) => addrs.into_iter().any(|addr| is_blocked_ip(addr.ip())),
+        Err(_) => false,
+    }
 }
 
 #[tauri::command]
@@ -414,7 +411,7 @@ async fn make_http_request(options: HttpRequestOptions) -> Result<HttpResponse, 
     let mut request_builder = client.request(method_for_reqwest.clone(), parsed_url).timeout(timeout_duration);
 
     let mut req_headers = HeaderMap::new();
-    req_headers.insert(USER_AGENT, HeaderValue::from_static("LibreTV-TauriApp/1.0"));
+    req_headers.insert(USER_AGENT, HeaderValue::from_static("SpaceTV-TauriApp/1.2.0"));
 
     if let Some(h) = options.headers {
         for (key, value) in h {
@@ -449,6 +446,12 @@ async fn make_http_request(options: HttpRequestOptions) -> Result<HttpResponse, 
     
     match request_builder.send().await {
         Ok(response) => {
+            if is_blocked_request_url(response.url().as_str()).is_err() {
+                return Err(HttpError {
+                    error: "Redirected to a blocked address".to_string(),
+                    details: None,
+                });
+            }
             let status = response.status().as_u16();
             let mut resp_headers = HashMap::new();
             for (key, value) in response.headers().iter() {
@@ -576,6 +579,13 @@ async fn fetch_image(url: String) -> Result<ImageResponse, HttpError> {
         error: "Failed to fetch image".to_string(),
         details: Some(e.to_string()),
     })?;
+
+    if is_blocked_request_url(response.url().as_str()).is_err() {
+        return Err(HttpError {
+            error: "Redirected to a blocked address".to_string(),
+            details: None,
+        });
+    }
 
     let status = response.status();
     if !status.is_success() {

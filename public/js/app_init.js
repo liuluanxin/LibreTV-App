@@ -157,7 +157,7 @@ function initializeApp() {
             try {
                 const homePageState = JSON.parse(homePageStateRaw);
                 // A simple check: if HTML was restored, or category view was restored.
-                if ((homePageState.viewMode === 'main' && homePageState.homePageHTML) || homePageState.viewMode === 'category') {
+                if ((homePageState.viewMode === 'main' && homePageState.homePageHTML) || homePageState.viewMode === 'category' || homePageState.viewMode === 'channel') {
                     homeRestoredSuccessfully = true;
                     console.log('[InitializeApp] Home page state seems to have been restored by navigateToTab.');
                 }
@@ -177,6 +177,9 @@ function initializeApp() {
     // For 'filter', 'history', 'settings' etc., their content initialization
     // is typically handled within their respective navigateToTab calls in ui.js (e.g., loadViewingHistory)
     // or they are simple enough not to need specific re-initialization here beyond what navigateToTab does.
+    if (typeof restorePlayerReturnPosition === 'function') {
+        restorePlayerReturnPosition();
+    }
     console.log('[InitializeApp] Finished specific initializations based on active tab:', currentActiveTab);
 }
 

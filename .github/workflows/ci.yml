@@ -64,7 +64,7 @@ jobs:
       - name: Upload Desktop Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LibreTV-App-${{ matrix.platform }} # Simplified name for easier download later
+          name: SpaceTV-App-${{ matrix.platform }} # Simplified name for easier download later
           path: |
             src-tauri/target/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/macos/*.app.tar.gz
@@ -206,7 +206,7 @@ jobs:
       - name: Upload Android Artifacts (CI)
         uses: actions/upload-artifact@v4
         with:
-          name: LibreTV-App-Android # Simplified name
+          name: SpaceTV-App-Android # Simplified name
           path: |
             src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
             src-tauri/gen/android/app/build/outputs/bundle/universalRelease/*.aab
@@ -227,7 +227,7 @@ jobs:
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
-          path: artifacts/ # All artifacts will be downloaded into subdirectories here (e.g., artifacts/LibreTV-App-macos-latest/)
+          path: artifacts/ # All artifacts will be downloaded into subdirectories here (e.g., artifacts/SpaceTV-App-macos-latest/)
 
       - name: List downloaded artifacts for debugging
         run: |
@@ -242,13 +242,13 @@ jobs:
           # body_path: CHANGELOG.md # Optional: path to a file with release notes
           # prerelease: ${{ contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }} # Optional: mark as pre-release if tag contains -beta or -alpha
           files: |
-            artifacts/LibreTV-App-macos-latest/*.dmg
-            artifacts/LibreTV-App-macos-latest/*.app.tar.gz
-            artifacts/LibreTV-App-ubuntu-latest/*.AppImage
-            artifacts/LibreTV-App-ubuntu-latest/*.deb
-            artifacts/LibreTV-App-windows-latest/*.msi
-            artifacts/LibreTV-App-windows-latest/*.exe 
-            artifacts/LibreTV-App-Android/*.apk
-            artifacts/LibreTV-App-Android/*.aab
+            artifacts/SpaceTV-App-macos-latest/*.dmg
+            artifacts/SpaceTV-App-macos-latest/*.app.tar.gz
+            artifacts/SpaceTV-App-ubuntu-latest/*.AppImage
+            artifacts/SpaceTV-App-ubuntu-latest/*.deb
+            artifacts/SpaceTV-App-windows-latest/*.msi
+            artifacts/SpaceTV-App-windows-latest/*.exe 
+            artifacts/SpaceTV-App-Android/*.apk
+            artifacts/SpaceTV-App-Android/*.aab
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

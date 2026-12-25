@@ -109,6 +109,16 @@ npx tauri android build # 打包 Android 应用 (APK 和 AAB)
 ```
 生成的应用包位于 Tauri Android 项目的生成目录中 (通常在 `src-tauri/gen/android/` 下的相关构建输出路径，例如 `app/build/outputs/apk/` 目录内)。
 
+#### Windows 打包注意
+
+如果本机没有开启 Windows 开发人员模式，`npx tauri android build` 可能在创建符号链接时失败。这时可以先完成 Rust 编译，再把生成的 `libapp_lib.so` 硬链接到 Android jniLibs 目录，然后在 `src-tauri/gen/android` 执行：
+
+```bat
+gradlew.bat assembleArm64Release -x rustBuildArm64Release
+```
+
+正式包目前默认只打 `arm64-v8a`。
+
 #### 最小化 Android 应用尺寸
 Tauri 的 Android 构建过程默认会进行优化以减小应用尺寸，例如使用 R8进行代码缩减和混淆。
 为进一步减小尺寸，可以考虑：

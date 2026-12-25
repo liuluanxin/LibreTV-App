@@ -13,6 +13,8 @@ async function showDetails(id, vod_name, sourceCode) {
         if (typeof showToast === 'function') showToast('视频ID无效', 'error'); else console.warn('showToast not defined');
         return;
     }
+    window.currentDetailId = String(id);
+    window.currentDetailSourceCode = sourceCode || '';
     
     if (typeof showLoading === 'function') showLoading(); else console.log("Loading details..."); // Assuming showLoading is global
 
@@ -144,6 +146,9 @@ async function showDetails(id, vod_name, sourceCode) {
         }
         
         if (modal) modal.classList.remove('hidden');
+        if (typeof syncModalFavoriteButton === 'function') {
+            syncModalFavoriteButton(vod_name || (videoData ? videoData.vod_name : ''), id, sourceCode);
+        }
     } catch (error) {
         console.error('获取详情错误:', error);
         let errorMsg = '获取详情失败，请稍后重试';

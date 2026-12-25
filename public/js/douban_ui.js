@@ -1,11 +1,4 @@
-// This file will contain functions responsible for rendering UI elements for Douban features.
-// Functions to be moved here include:
-// - renderDoubanMovieTvSwitch
-// - renderDoubanTags
-// - renderCategoryGridCards
-// - renderDoubanSearchResultsGrid
-// - Parts of loadNextBatchOfHomePageTags related to DOM creation
-// - UI helpers for the new filter system
+// Douban UI rendering helpers.
 
 console.log('douban_ui.js loaded');
 
@@ -77,37 +70,85 @@ function hydrateCoverImages(root) {
     });
 }
 
-function renderHomeHero(item, sectionTitle) {
+let homeHeroItems = [];
+let homeHeroIndex = 0;
+let homeHeroTimer = null;
+let homeHeroSectionTitle = '今日推荐';
+
+function stopHomeHeroAutoplay() {
+    if (homeHeroTimer) {
+        clearInterval(homeHeroTimer);
+        homeHeroTimer = null;
+    }
+}
+
+function startHomeHeroAutoplay() {
+    stopHomeHeroAutoplay();
+    if (homeHeroItems.length < 2) return;
+    homeHeroTimer = setInterval(() => {
+        homeHeroIndex = (homeHeroIndex + 1) % homeHeroItems.length;
+        renderHomeHeroSlide();
+    }, 5000);
+}
+
+function renderHomeHeroSlide() {
     const hero = document.getElementById('home-hero');
+    const item = homeHeroItems[homeHeroIndex];
     if (!hero || !item) return;
     const safeTitle = escapeHtml(item.title || '今日推荐');
     const safeRate = escapeHtml(item.rate || '');
     const coverImage = normalizeDoubanCoverUrl(item);
     const hasCover = !!coverImage && coverImage !== DOUBAN_COVER_PLACEHOLDER;
-    const safeYear = escapeHtml(item.year || '');
     const ratingHtml = safeRate ? `<span class="cinema-hero-rate">★ ${safeRate}</span>` : '';
-    const yearHtml = safeYear ? `<span class="cinema-hero-year">${safeYear}</span>` : '';
+    const dotsHtml = homeHeroItems.length > 1
+        ? `<div class="cinema-hero-dots">${homeHeroItems.map((_, index) => `<button type="button" class="cinema-hero-dot${index === homeHeroIndex ? ' cinema-hero-dot-active' : ''}" data-hero-index="${index}" aria-label="第${index + 1}张推荐"></button>`).join('')}</div>`
+        : '';
     hero.innerHTML = `
         <div class="cinema-hero-media ${hasCover ? '' : 'cinema-hero-fallback'}">
             ${hasCover ? `<img src="${DOUBAN_COVER_PLACEHOLDER}" data-cover-url="${escapeHtml(coverImage)}" alt="${safeTitle}" referrerpolicy="no-referrer">` : ''}
         </div>
         <div class="cinema-hero-overlay">
             <div class="cinema-hero-title">${safeTitle}</div>
-            <div class="cinema-hero-subtitle">${escapeHtml(sectionTitle || '今日推荐')}</div>
-            <div class="cinema-hero-meta">
-                <span>${ratingHtml}</span>
-                ${yearHtml}
-            </div>
+            <div class="cinema-hero-subtitle">${escapeHtml(homeHeroSectionTitle || '今日推荐')}</div>
+            <div class="cinema-hero-meta">${ratingHtml}</div>
         </div>
+        <button type="button" class="cinema-hero-play" data-action="douban-watch" data-title="${escapeHtml(item.title || '')}" aria-label="播放">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>
+        </button>
+        ${dotsHtml}
     `;
-    hero.dataset.action = 'douban-search';
+    hero.dataset.action = 'douban-watch';
     hero.dataset.title = item.title || '';
     hydrateCoverImages(hero);
+}
+
+function showHomeHeroSlide(index) {
+    if (!homeHeroItems.length) return;
+    homeHeroIndex = ((index % homeHeroItems.length) + homeHeroItems.length) % homeHeroItems.length;
+    renderHomeHeroSlide();
+    startHomeHeroAutoplay();
+}
+
+function renderHomeHero(item, sectionTitle) {
+    renderHomeHeroCarousel(item ? [item] : [], sectionTitle);
+}
+
+function renderHomeHeroCarousel(items, sectionTitle) {
+    const list = Array.isArray(items) ? items.filter(item => item && item.title).slice(0, 6) : [];
+    if (!list.length) return;
+    homeHeroItems = list;
+    homeHeroIndex = 0;
+    homeHeroSectionTitle = sectionTitle || '今日推荐';
+    renderHomeHeroSlide();
+    startHomeHeroAutoplay();
 }
 
 function resetHomeHero(message) {
     const hero = document.getElementById('home-hero');
     if (!hero) return;
+    stopHomeHeroAutoplay();
+    homeHeroItems = [];
+    homeHeroIndex = 0;
     hero.removeAttribute('data-action');
     hero.removeAttribute('data-title');
     hero.innerHTML = `<div class="cinema-hero-placeholder">${escapeHtml(message || '正在准备今日推荐...')}</div>`;
@@ -176,29 +217,6 @@ async function fillAndSearchWithDouban(title) {
 }
 
 
-// Depends on: doubanMovieTvCurrentSwitch, doubanCurrentTag, renderDoubanTags, initHomePageDoubanContent (from douban_logic.js)
-function renderDoubanMovieTvSwitch() {
-    const movieToggle = document.getElementById('douban-movie-toggle');
-    const tvToggle = document.getElementById('douban-tv-toggle');
-    if (!movieToggle || !tvToggle) return;
-    const switchType = (newType) => {
-        if (doubanMovieTvCurrentSwitch !== newType) {
-            doubanMovieTvCurrentSwitch = newType;
-            doubanCurrentTag = '热门'; 
-            movieToggle.classList.toggle('bg-pink-600', newType === 'movie');
-            movieToggle.classList.toggle('text-white', newType === 'movie');
-            movieToggle.classList.toggle('text-gray-300', newType !== 'movie');
-            tvToggle.classList.toggle('bg-pink-600', newType === 'tv');
-            tvToggle.classList.toggle('text-white', newType === 'tv');
-            tvToggle.classList.toggle('text-gray-300', newType !== 'tv');
-            renderDoubanTags(); // This function itself will be in this file
-            if (typeof initHomePageDoubanContent === 'function') initHomePageDoubanContent(); 
-        }
-    };
-    movieToggle.addEventListener('click', () => switchType('movie'));
-    tvToggle.addEventListener('click', () => switchType('tv'));
-}
-
 // Renders the new comprehensive top navigation tag bar on the homepage.
 // Accepts a list of tag configurations.
 // Accepts forceMainView flag: if true, it ensures the main home page is shown and does not auto-navigate to a category.
@@ -213,7 +231,7 @@ function renderDoubanTags(tagsToRender = [], forceMainView = false) {
     // 当 forceMainView 为 true 时，我们不希望任何特定分类标签被激活。
     // window.doubanCurrentTag 在这种情况下是 '__HOME__'。
     if (forceMainView || window.doubanCurrentTag === '__HOME__') {
-        currentActiveTagTitle = '推荐';
+        currentActiveTagTitle = '首页';
     } else {
         currentActiveTagTitle = window.doubanCurrentTag || (tagsToRender.length > 0 ? tagsToRender[0].title : '');
         // 确保 currentActiveTagTitle 在 tagsToRender 中有效，否则默认为第一个
@@ -224,22 +242,13 @@ function renderDoubanTags(tagsToRender = [], forceMainView = false) {
     
     tagsToRender.forEach(tagConfig => {
         const btn = document.createElement('button');
-        let btnClass = 'py-1.5 px-3.5 rounded text-sm font-medium transition-all duration-300 border ';
-        
-        // 如果 currentActiveTagTitle 是特殊值 '__HOME_ACTIVE_TAG__'，则没有标签是活动的。
-        // 否则，正常比较 tagConfig.title 和 currentActiveTagTitle。
-        btnClass += tagConfig.title === currentActiveTagTitle ? 'cinema-chip cinema-chip-active' : 'cinema-chip';
-        btn.className = btnClass;
+        btn.className = tagConfig.title === currentActiveTagTitle ? 'home-category-tab home-category-tab-active' : 'home-category-tab';
         btn.textContent = tagConfig.title;
         
         btn.onclick = function() {
-            // ... (onclick 逻辑基本保持不变，但需要注意 currentActiveTagTitle 的新含义) ...
             const pageHome = document.getElementById('page-home');
             const categoryViewPage = document.getElementById('page-category-view');
-            const isOnCategoryView = categoryViewPage && !categoryViewPage.classList.contains('hidden');
 
-            // 如果点击的是当前已激活的标签 (且不是特殊首页状态)，或者是在首页状态下点击了某个标签
-            // 这里的逻辑需要调整以适应 __HOME_ACTIVE_TAG__
             if (tagConfig.home) {
                 if (pageHome) pageHome.classList.remove('hidden');
                 if (categoryViewPage) categoryViewPage.classList.add('hidden');
@@ -248,6 +257,7 @@ function renderDoubanTags(tagsToRender = [], forceMainView = false) {
                     if (item.dataset.page === 'home') item.classList.add('active');
                 });
                 sessionStorage.setItem('activeTab', 'home');
+                if (typeof showHomeMainFeed === 'function') showHomeMainFeed();
                 window.doubanCurrentTag = '__HOME__';
                 if (typeof initHomePageDoubanContent === 'function') initHomePageDoubanContent();
                 window.scrollTo(0, 0);
@@ -255,32 +265,11 @@ function renderDoubanTags(tagsToRender = [], forceMainView = false) {
                 return;
             }
 
-            let isClickingCurrentActive = tagConfig.title === currentActiveTagTitle;
-
-            if (isOnCategoryView && isClickingCurrentActive) {
-                // 点击已激活的分类标签 -> 返回主页瀑布流
-                if (pageHome) pageHome.classList.remove('hidden');
-                if (categoryViewPage) categoryViewPage.classList.add('hidden');
-                
-                document.querySelectorAll('#bottomNav .nav-item').forEach(item => {
-                    item.classList.remove('active');
-                    if (item.dataset.page === 'home') item.classList.add('active');
-                });
-                sessionStorage.setItem('activeTab', 'home');
-                window.doubanCurrentTag = '__HOME__'; // 返回主页时，设置特殊标记
-                if (typeof initHomePageDoubanContent === 'function') initHomePageDoubanContent();
-                window.scrollTo(0,0);
-                sessionStorage.removeItem('homePageState');
-                if(typeof saveHomePageState === 'function') saveHomePageState(); // 保存新的主页状态
-                renderDoubanTags(tagsToRender, true); // 重新渲染标签，并标记为强制主页视图
-            } else {
-                // 导航到新的分类视图 (或者从主页瀑布流导航到分类视图)
-                window.doubanCurrentTag = tagConfig.title; 
-                if (typeof navigateToCategoryView === 'function') {
-                    navigateToCategoryView(tagConfig.title, tagConfig.typeForCatView, tagConfig);
-                }
-                renderDoubanTags(tagsToRender, false); // 重新渲染标签，非强制主页视图
+            window.doubanCurrentTag = tagConfig.title;
+            if (typeof openHomeChannel === 'function') {
+                openHomeChannel(tagConfig);
             }
+            renderDoubanTags(tagsToRender, false);
         };
         fragment.appendChild(btn);
     });
@@ -289,57 +278,15 @@ function renderDoubanTags(tagsToRender = [], forceMainView = false) {
     // 自动导航逻辑:
     // 只有当不是 forceMainView (即 doubanCurrentTag 不是 '__HOME__') 
     // 并且 currentActiveTagTitle 是一个有效的分类标签时，才尝试自动导航。
-    if (!forceMainView && window.doubanCurrentTag !== '__HOME__' && currentActiveTagTitle && currentActiveTagTitle !== '推荐') {
-        const categoryViewPage = document.getElementById('page-category-view');
-        if ((!categoryViewPage || categoryViewPage.classList.contains('hidden'))) {
-            const homePage = document.getElementById('page-home');
-            if (homePage && !homePage.classList.contains('hidden')) {
-                const activeTagConfig = tagsToRender.find(t => t.title === currentActiveTagTitle);
-                if (activeTagConfig && typeof navigateToCategoryView === 'function') {
-                    navigateToCategoryView(activeTagConfig.title, activeTagConfig.typeForCatView, activeTagConfig);
-                }
+    if (!forceMainView && window.doubanCurrentTag !== '__HOME__' && currentActiveTagTitle && currentActiveTagTitle !== '首页') {
+        const homePage = document.getElementById('page-home');
+        const channelVisible = typeof isHomeChannelVisible === 'function' && isHomeChannelVisible();
+        if (homePage && !homePage.classList.contains('hidden') && !channelVisible) {
+            const activeTagConfig = tagsToRender.find(t => t.title === currentActiveTagTitle);
+            if (activeTagConfig && typeof openHomeChannel === 'function') {
+                openHomeChannel(activeTagConfig);
             }
         }
-    }
-}
-
-// Depends on: fetchDoubanData (from douban_api.js), renderDoubanCardsAsCarousel (in this file)
-function renderCarouselRow(categoryTitle, tag, type, sort = 'recommend', pageLimit = 10, pageStart = 0) {
-    console.warn("renderCarouselRow called, but home page now uses waterfall. Check if this call is still needed.");
-    const mainContainer = document.getElementById("douban-recommendations-container"); 
-    if (!mainContainer) return;
-    const sectionId = `carousel-section-${type}-${categoryTitle.replace(/[^a-zA-Z0-9]/g, '-')}-${tag.replace(/[^a-zA-Z0-9]/g, '-')}`;
-    let section = document.getElementById(sectionId);
-    if (!section) {
-        section = document.createElement('section');
-        section.id = sectionId;
-        section.className = 'carousel-section space-y-3'; 
-        mainContainer.appendChild(section);
-    }
-    const safeCategoryTitle = categoryTitle.replace(/</g, '<').replace(/>/g, '>');
-    section.innerHTML = `
-        <div class="flex justify-between items-center px-1">
-            <h2 class="text-xl font-semibold text-white">${safeCategoryTitle}</h2>
-        </div>
-        <div class="carousel-container overflow-x-auto pb-2">
-            <div id="carousel-track-${sectionId}" class="carousel-track flex space-x-3">
-                <div class="text-gray-400 p-4">加载中...</div>
-            </div>
-        </div>`;
-    const carouselTrack = section.querySelector(`#carousel-track-${sectionId}`);
-    const doubanApiBase = 'https://movie.douban.com'; // This might move to douban_api.js as a constant
-    const targetUrl = `${doubanApiBase}/j/search_subjects?type=${type}&tag=${encodeURIComponent(tag)}&sort=${sort}&page_limit=${pageLimit}&page_start=${pageStart}`;
-    
-    if (typeof fetchDoubanData === 'function') {
-        fetchDoubanData(targetUrl)
-            .then(data => renderDoubanCardsAsCarousel(data, carouselTrack, type, tag)) 
-            .catch(error => {
-                console.error(`获取豆瓣数据失败 (Category: ${categoryTitle}, Tag: ${tag}, Type: ${type}, URL: ${targetUrl}):`, error);
-                if(carouselTrack) carouselTrack.innerHTML = `<div class="text-red-400 p-4">❌ 加载 ${safeCategoryTitle} 失败</div>`;
-            });
-    } else {
-        console.error('fetchDoubanData function not available in douban_ui.js for renderCarouselRow');
-        if(carouselTrack) carouselTrack.innerHTML = `<div class="text-red-400 p-4">❌ 加载 ${safeCategoryTitle} 失败 (API Error)</div>`;
     }
 }
 
@@ -357,16 +304,19 @@ function renderDoubanCardsAsCarousel(data, carouselTrackElement, type, tagForCon
         const safeTitle = escapeHtml(item.title || '');
         const safeRate = escapeHtml(item.rate || "暂无");
         const originalCoverUrl = normalizeDoubanCoverUrl(item) || DOUBAN_COVER_PLACEHOLDER;
-        card.dataset.action = 'douban-search';
+        card.dataset.action = 'douban-watch';
         card.dataset.title = item.title || '';
         card.innerHTML = `
             <div class="cinema-poster-cover">
                 <img src="${DOUBAN_COVER_PLACEHOLDER}" data-cover-url="${escapeHtml(originalCoverUrl)}" alt="${safeTitle}"
                     loading="lazy" referrerpolicy="no-referrer">
-                <div class="cinema-poster-rate">★ ${safeRate}</div>
+                <div class="cinema-poster-overlay">
+                    <span>${safeTitle}</span>
+                    <span class="cinema-poster-rate">${safeRate === '暂无' ? '' : '★ ' + safeRate}</span>
+                </div>
             </div>
             <div class="cinema-poster-title" title="${safeTitle}">${safeTitle}</div>
-            <div class="cinema-poster-meta">${safeRate === '暂无' ? '暂无评分' : '评分 ' + safeRate}</div>
+            <div class="cinema-poster-meta">${safeRate === '暂无' ? '最新上线' : '评分 ' + safeRate}</div>
         `;
         fragment.appendChild(card);
     });
@@ -391,17 +341,20 @@ function renderCategoryGridCards(data, gridContainer) {
         const safeTitle = escapeHtml(item.title || '');
         const safeRate = escapeHtml(item.rate || "暂无");
         const coverImage = normalizeDoubanCoverUrl(item) || DOUBAN_COVER_PLACEHOLDER;
-        card.dataset.action = 'douban-search';
+        card.dataset.action = 'douban-watch';
         card.dataset.title = item.title || '';
 
         card.innerHTML = `
             <div class="cinema-poster-cover">
                 <img src="${DOUBAN_COVER_PLACEHOLDER}" data-cover-url="${escapeHtml(coverImage)}" alt="${safeTitle}"
                      loading="lazy" referrerpolicy="no-referrer">
-                <div class="cinema-poster-rate">★ ${safeRate}</div>
+                <div class="cinema-poster-overlay">
+                    <span>${safeTitle}</span>
+                    <span class="cinema-poster-rate">${safeRate === '暂无' ? '' : '★ ' + safeRate}</span>
+                </div>
             </div>
             <div class="cinema-poster-title" title="${safeTitle}">${safeTitle}</div>
-            <div class="cinema-poster-meta">${safeRate === '暂无' ? '暂无评分' : '评分 ' + safeRate}</div>
+            <div class="cinema-poster-meta">${safeRate === '暂无' ? '最新上线' : '评分 ' + safeRate}</div>
         `;
         fragment.appendChild(card);
     });
@@ -409,7 +362,7 @@ function renderCategoryGridCards(data, gridContainer) {
     hydrateCoverImages(gridContainer);
 }
 
-// Depends on: PROXY_URL (global or from config.js), fillAndSearchWithDouban (in this file)
+// Depends on: PROXY_URL (global or from config.js), watchDoubanTitle (in this file)
 function renderDoubanSearchResultsGrid(data, gridContainer) {
     if (!gridContainer) return;
     const fragment = document.createDocumentFragment();
@@ -424,22 +377,92 @@ function renderDoubanSearchResultsGrid(data, gridContainer) {
         const safeTitle = escapeHtml(item.title || '');
         const safeRate = escapeHtml(item.rate || "暂无");
         const coverImage = normalizeDoubanCoverUrl(item) || DOUBAN_COVER_PLACEHOLDER;
-        card.dataset.action = 'douban-search';
+        card.dataset.action = 'douban-watch';
         card.dataset.title = item.title || '';
 
         card.innerHTML = `
             <div class="cinema-poster-cover">
                 <img src="${DOUBAN_COVER_PLACEHOLDER}" data-cover-url="${escapeHtml(coverImage)}" alt="${safeTitle}"
                      loading="lazy" referrerpolicy="no-referrer">
-                <div class="cinema-poster-rate">★ ${safeRate}</div>
+                <div class="cinema-poster-overlay">
+                    <span>${safeTitle}</span>
+                    <span class="cinema-poster-rate">${safeRate === '暂无' ? '' : '★ ' + safeRate}</span>
+                </div>
             </div>
             <div class="cinema-poster-title" title="${safeTitle}">${safeTitle}</div>
-            <div class="cinema-poster-meta">${safeRate === '暂无' ? '暂无评分' : '评分 ' + safeRate}</div>
+            <div class="cinema-poster-meta">${safeRate === '暂无' ? '最新上线' : '评分 ' + safeRate}</div>
         `;
         fragment.appendChild(card);
     });
     gridContainer.appendChild(fragment);
     hydrateCoverImages(gridContainer);
+}
+
+function normalizeWatchTitle(title) {
+    return String(title || '').replace(/\s+/g, '').toLowerCase();
+}
+
+function pickBestWatchMatch(results, title) {
+    const target = normalizeWatchTitle(title);
+    const visible = typeof filterSearchResults === 'function' ? filterSearchResults(results) : results;
+    if (!visible.length) return null;
+    const exact = visible.find(item => normalizeWatchTitle(item.vod_name) === target);
+    if (exact) return exact;
+    return visible.find(item => {
+        const name = normalizeWatchTitle(item.vod_name);
+        return name.includes(target) || target.includes(name);
+    }) || null;
+}
+
+async function watchDoubanTitle(title) {
+    const query = String(title || '').trim().substring(0, (typeof SECURITY_CONFIG !== 'undefined' && SECURITY_CONFIG.maxQueryLength) || 100);
+    if (!query) return;
+
+    if (window.isPasswordProtected && window.isPasswordVerified) {
+        if (window.isPasswordProtected() && !window.isPasswordVerified()) {
+            if (typeof showPasswordModal === 'function') showPasswordModal();
+            return;
+        }
+    }
+
+    if (typeof selectedAPIs === 'undefined' || !selectedAPIs.length) {
+        if (typeof showToast === 'function') showToast('请至少选择一个API源', 'warning');
+        return;
+    }
+
+    if (typeof showLoading === 'function') showLoading('正在准备播放...');
+
+    try {
+        const sourceResults = await Promise.all(selectedAPIs.map(async apiId => {
+            try {
+                return typeof searchSource === 'function' ? await searchSource(apiId, query) : [];
+            } catch (error) {
+                console.warn('筛选页查找播放源失败:', apiId, error);
+                return [];
+            }
+        }));
+        const match = pickBestWatchMatch(sourceResults.flat(), query);
+        if (!match || !match.vod_id) {
+            if (typeof hideLoading === 'function') hideLoading();
+            if (typeof showToast === 'function') showToast('没有找到可播放的资源', 'warning');
+            return;
+        }
+
+        if (typeof showDetails !== 'function') {
+            if (typeof hideLoading === 'function') hideLoading();
+            return;
+        }
+
+        await showDetails(String(match.vod_id), match.vod_name || query, match.source_code);
+        const episodeButtons = document.querySelectorAll('#modal [data-action="play-episode"]');
+        if (episodeButtons.length === 1) {
+            episodeButtons[0].click();
+        }
+    } catch (error) {
+        console.error('筛选页直接播放失败:', error);
+        if (typeof hideLoading === 'function') hideLoading();
+        if (typeof showToast === 'function') showToast('打开视频失败，请稍后重试', 'error');
+    }
 }
 
 // Parts of loadNextBatchOfHomePageTags related to DOM creation will be moved here or called from here.

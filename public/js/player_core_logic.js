@@ -85,7 +85,7 @@ function initializePageContent() {
         currentEpisodes = []; currentEpisodeIndex = 0; episodesReversed = false;
     }
 
-    document.title = currentVideoTitle + ' - 宇宙视频播放器';
+    document.title = currentVideoTitle + ' - 宇宙播放器';
     const videoTitleElement = document.getElementById('videoTitle');
     if (videoTitleElement) videoTitleElement.textContent = currentVideoTitle;
 
@@ -100,7 +100,7 @@ function initializePageContent() {
     if(typeof updateButtonStates === 'function') updateButtonStates();
     if(typeof updateOrderButton === 'function') updateOrderButton();
     
-    setTimeout(() => { if(typeof setupProgressBarPreciseClicks === 'function') setupProgressBarPreciseClicks(); }, 1000);
+    setTimeout(() => { if(typeof setupProgressBarSeek === 'function') setupProgressBarSeek(); }, 1000);
     document.addEventListener('keydown', handleKeyboardShortcuts); // Assumes handleKeyboardShortcuts is in player_utils.js
     window.addEventListener('beforeunload', saveCurrentProgress); // Assumes saveCurrentProgress is in player_utils.js
     

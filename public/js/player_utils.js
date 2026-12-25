@@ -22,6 +22,7 @@ function saveToHistory() {
     const urlParams = new URLSearchParams(window.location.search);
     const sourceName = urlParams.get('source') || '';
     const sourceCode = urlParams.get('source_code') || '';
+    const vodId = urlParams.get('id') || urlParams.get('vod_id') || '';
     let currentPosition = 0;
     let videoDuration = 0;
     if (dp && dp.video) {
@@ -30,24 +31,38 @@ function saveToHistory() {
     }
     const videoInfo = {
         title: currentVideoTitle,
+        vodId: vodId,
         directVideoUrl: currentVideoUrl,
-        url: `player.html?url=${encodeURIComponent(currentVideoUrl)}&title=${encodeURIComponent(currentVideoTitle)}&source=${encodeURIComponent(sourceName)}&source_code=${encodeURIComponent(sourceCode)}&index=${currentEpisodeIndex}&position=${Math.floor(currentPosition || 0)}`,
+        url: `player.html?url=${encodeURIComponent(currentVideoUrl)}&title=${encodeURIComponent(currentVideoTitle)}&source=${encodeURIComponent(sourceName)}&source_code=${encodeURIComponent(sourceCode)}&id=${encodeURIComponent(vodId)}&index=${currentEpisodeIndex}&position=${Math.floor(currentPosition || 0)}`,
         episodeIndex: currentEpisodeIndex,
         sourceName: sourceName,
+        sourceCode: sourceCode,
         timestamp: Date.now(),
         playbackPosition: currentPosition,
         duration: videoDuration,
         episodes: currentEpisodes && currentEpisodes.length > 0 ? [...currentEpisodes] : []
     };
     try {
-        const history = JSON.parse(localStorage.getItem('viewingHistory') || '[]');
-        videoInfo.historyKey = [sourceCode || sourceName || '', videoInfo.title || ''].join('::');
-        const existingIndex = history.findIndex(item => (item.historyKey || [item.sourceCode || item.sourceName || '', item.title || ''].join('::')) === videoInfo.historyKey);
+        if (typeof addToViewingHistory === 'function') {
+            addToViewingHistory(videoInfo);
+            console.log('成功保存历史记录');
+            return;
+        }
+        const history = typeof dedupeViewingHistory === 'function'
+            ? dedupeViewingHistory(JSON.parse(localStorage.getItem('viewingHistory') || '[]'))
+            : JSON.parse(localStorage.getItem('viewingHistory') || '[]');
+        videoInfo.historyKey = typeof getHistoryItemKey === 'function'
+            ? getHistoryItemKey(videoInfo)
+            : [sourceCode || sourceName || '', vodId || '', videoInfo.title || ''].join('::');
+        const existingIndex = typeof findHistoryItemIndex === 'function'
+            ? findHistoryItemIndex(history, videoInfo)
+            : history.findIndex(item => (item.historyKey || [item.sourceCode || item.sourceName || '', item.vodId || '', item.title || ''].join('::')) === videoInfo.historyKey);
         if (existingIndex !== -1) {
             history[existingIndex].episodeIndex = currentEpisodeIndex;
             history[existingIndex].timestamp = Date.now();
             history[existingIndex].sourceName = sourceName;
             history[existingIndex].sourceCode = sourceCode;
+            if (vodId) history[existingIndex].vodId = vodId;
             history[existingIndex].historyKey = videoInfo.historyKey;
             history[existingIndex].directVideoUrl = currentVideoUrl;
             history[existingIndex].playbackPosition = currentPosition > 10 ? currentPosition : history[existingIndex].playbackPosition;
@@ -129,7 +144,8 @@ function setupLongPressSpeedControl() {
     let originalPlaybackRate = 1.0;
     let isLongPress = false;
 
-    function showSpeedHint(speed) { showShortcutHint(`${speed}倍速`, 'right'); }
+    function showSpeedHint(speed) { showShortcutHint(`${speed}倍速`, 'right', { sticky: true }); }
+    function hideSpeedHint() { if (typeof hideShortcutHint === 'function') hideShortcutHint(); }
 
     playerElement.oncontextmenu =  () => {
         const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -143,8 +159,14 @@ function setupLongPressSpeedControl() {
         return true;
     };
     
+    let longPressStartX = 0;
+    let longPressStartY = 0;
+
     playerElement.addEventListener('touchstart', function(e) {
-        if (dp.video.paused) return;
+        if (controlsLocked || dp.video.paused) return;
+        const touch = e.touches && e.touches[0];
+        longPressStartX = touch ? touch.clientX : 0;
+        longPressStartY = touch ? touch.clientY : 0;
         originalPlaybackRate = dp.video.playbackRate;
         longPressTimer = setTimeout(() => {
             if (dp.video.paused) { clearTimeout(longPressTimer); longPressTimer = null; return; }
@@ -156,22 +178,218 @@ function setupLongPressSpeedControl() {
     playerElement.addEventListener('touchend', function(e) {
         if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
         if (isLongPress) {
-            dp.video.playbackRate = originalPlaybackRate; isLongPress = false; showSpeedHint(originalPlaybackRate);
+            dp.video.playbackRate = originalPlaybackRate; isLongPress = false; hideSpeedHint();
             e.preventDefault();
         }
     });
     
     playerElement.addEventListener('touchcancel', function() {
         if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
-        if (isLongPress) { dp.video.playbackRate = originalPlaybackRate; isLongPress = false; }
+        if (isLongPress) { dp.video.playbackRate = originalPlaybackRate; isLongPress = false; hideSpeedHint(); }
     });
     
-    playerElement.addEventListener('touchmove', function(e) { if (isLongPress) e.preventDefault(); }, { passive: false });
+    playerElement.addEventListener('touchmove', function(e) {
+        const touch = e.touches && e.touches[0];
+        if (touch && longPressTimer && (Math.abs(touch.clientX - longPressStartX) > 12 || Math.abs(touch.clientY - longPressStartY) > 12)) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+        if (isLongPress) e.preventDefault();
+    }, { passive: false });
     
     dp.video.addEventListener('pause', function() {
-        if (isLongPress) { dp.video.playbackRate = originalPlaybackRate; isLongPress = false; }
+        if (isLongPress) { dp.video.playbackRate = originalPlaybackRate; isLongPress = false; hideSpeedHint(); }
         if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
     });
+}
+
+function formatPlayerClock(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return mins + ':' + String(secs).padStart(2, '0');
+}
+
+function isLandscapePlayback() {
+    if (document.body.classList.contains('player-force-landscape')) return true;
+    return window.innerWidth > window.innerHeight;
+}
+
+function setupLandscapeSwipeSeek() {
+    if (!dp || !dp.video) return;
+    const surface = document.getElementById('playerContainer');
+    const hint = document.getElementById('seekSwipeHint');
+    if (!surface || surface.dataset.swipeSeekBound === '1') return;
+    surface.dataset.swipeSeekBound = '1';
+
+    let tracking = false;
+    let swiping = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let targetTime = 0;
+
+    function touchPoint(e) {
+        const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+        return touch ? { x: touch.clientX, y: touch.clientY } : null;
+    }
+
+    function startedOnControl(target) {
+        return !!(target && target.closest && target.closest('.dplayer-controller, .dplayer-bar-wrap, .dplayer-setting-box, .dplayer-menu, button, a, input'));
+    }
+
+    function visualDelta(point) {
+        if (document.body.classList.contains('player-force-landscape')) {
+            return point.y - startY;
+        }
+        return point.x - startX;
+    }
+
+    function visualSpan() {
+        return document.body.classList.contains('player-force-landscape')
+            ? Math.max(window.innerHeight, 1)
+            : Math.max(window.innerWidth, 1);
+    }
+
+    function showSeekHint(nextTime, duration) {
+        if (!hint) return;
+        const delta = nextTime - startTime;
+        const label = delta >= 0 ? '快进' : '后退';
+        hint.textContent = label + ' ' + formatPlayerClock(nextTime) + ' / ' + formatPlayerClock(duration);
+        hint.classList.add('show');
+    }
+
+    function hideSeekHint() {
+        if (!hint) return;
+        hint.classList.remove('show');
+    }
+
+    surface.addEventListener('touchstart', function(e) {
+        if (!isLandscapePlayback() || controlsLocked || !dp.video) return;
+        if (startedOnControl(e.target)) return;
+        const point = touchPoint(e);
+        if (!point || !isFinite(dp.video.duration) || dp.video.duration <= 0) return;
+        tracking = true;
+        swiping = false;
+        startX = point.x;
+        startY = point.y;
+        startTime = dp.video.currentTime || 0;
+        targetTime = startTime;
+    }, { passive: true });
+
+    surface.addEventListener('touchmove', function(e) {
+        if (!tracking || !dp.video) return;
+        const point = touchPoint(e);
+        if (!point) return;
+        const delta = visualDelta(point);
+        if (!swiping && Math.abs(delta) < 16) return;
+        swiping = true;
+        isUserSeeking = true;
+        const duration = dp.video.duration;
+        const seekWindow = Math.min(Math.max(duration * 0.25, 30), 120);
+        targetTime = Math.min(duration, Math.max(0, startTime + (delta / visualSpan()) * seekWindow));
+        showSeekHint(targetTime, duration);
+        e.preventDefault();
+    }, { passive: false });
+
+    function finishSwipe() {
+        if (!tracking) return;
+        tracking = false;
+        if (swiping && dp && dp.video) {
+            dp.seek(targetTime);
+            showSeekHint(targetTime, dp.video.duration || 0);
+            setTimeout(hideSeekHint, 700);
+        } else {
+            hideSeekHint();
+        }
+        swiping = false;
+        isUserSeeking = false;
+    }
+
+    surface.addEventListener('touchend', finishSwipe);
+    surface.addEventListener('touchcancel', function() {
+        tracking = false;
+        swiping = false;
+        isUserSeeking = false;
+        hideSeekHint();
+    });
+}
+
+function setupProgressBarSeek() {
+    const bar = document.querySelector('.dplayer-bar-wrap');
+    if (!bar || !dp || !dp.video || bar.dataset.progressSeekBound === '1') return;
+    bar.dataset.progressSeekBound = '1';
+
+    let dragging = false;
+
+    function pointFromEvent(e) {
+        const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+        if (touch) return { x: touch.clientX, y: touch.clientY };
+        if (typeof e.clientX === 'number') return { x: e.clientX, y: e.clientY };
+        return null;
+    }
+
+    function ratioFromPoint(point) {
+        const rect = bar.getBoundingClientRect();
+        const ratio = document.body.classList.contains('player-force-landscape')
+            ? (point.y - rect.top) / Math.max(rect.height, 1)
+            : (point.x - rect.left) / Math.max(rect.width, 1);
+        return Math.min(1, Math.max(0, ratio));
+    }
+
+    function seekToRatio(ratio) {
+        if (!dp || !dp.video) return;
+        const duration = dp.video.duration;
+        if (!isFinite(duration) || duration <= 0) return;
+        let nextTime = ratio * duration;
+        if (duration - nextTime < 1) nextTime = Math.max(0, duration - 1.5);
+        userClickedPosition = nextTime;
+        dp.seek(nextTime);
+    }
+
+    function shouldOverrideSeek() {
+        return document.body.classList.contains('player-force-landscape') && !controlsLocked;
+    }
+
+    function startDrag(e) {
+        if (!shouldOverrideSeek()) return;
+        const point = pointFromEvent(e);
+        if (!point) return;
+        dragging = true;
+        isUserSeeking = true;
+        seekToRatio(ratioFromPoint(point));
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+
+    function moveDrag(e) {
+        if (!dragging) return;
+        const point = pointFromEvent(e);
+        if (!point) return;
+        seekToRatio(ratioFromPoint(point));
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+
+    function endDrag(e) {
+        if (!dragging) return;
+        const point = pointFromEvent(e);
+        if (point) seekToRatio(ratioFromPoint(point));
+        dragging = false;
+        isUserSeeking = false;
+        if (e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }
+
+    bar.addEventListener('touchstart', startDrag, { capture: true, passive: false });
+    document.addEventListener('touchmove', moveDrag, { capture: true, passive: false });
+    document.addEventListener('touchend', endDrag, { capture: true, passive: false });
+    document.addEventListener('touchcancel', endDrag, { capture: true, passive: false });
+    bar.addEventListener('mousedown', startDrag, true);
+    document.addEventListener('mousemove', moveDrag, true);
+    document.addEventListener('mouseup', endDrag, true);
 }
 
 let controlsLocked = false; // This might need to be in player_vars.js if other modules need it
@@ -188,24 +406,15 @@ function toggleControlsLock() {
             : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>'; // Unlocked Icon
     }
 
-    // Mobile bottom navigation lock icon and text
-    const mobileIcon = document.getElementById('mobileLockIcon');
-    const mobileText = document.getElementById('mobileLockText');
-    const mobileButton = document.getElementById('mobileLockToggle');
-
-    if (mobileIcon) {
-        mobileIcon.innerHTML = controlsLocked
-            ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>' // Locked Icon
-            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>'; // Unlocked Icon
-    }
-    if (mobileText) {
-        mobileText.textContent = controlsLocked ? '解锁' : '锁定';
-    }
-    if (mobileButton) {
-        if (controlsLocked) {
-            mobileButton.classList.add('active');
-        } else {
-            mobileButton.classList.remove('active');
-        }
+    const fullscreenIcon = document.getElementById('fullscreenLockIcon');
+    const fullscreenText = document.getElementById('fullscreenLockText');
+    const fullscreenButton = document.getElementById('fullscreenLockBtn');
+    const lockedIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>';
+    const unlockedIcon = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>';
+    if (fullscreenIcon) fullscreenIcon.innerHTML = controlsLocked ? lockedIcon : unlockedIcon;
+    if (fullscreenText) fullscreenText.textContent = controlsLocked ? '解锁' : '锁定';
+    if (fullscreenButton) {
+        fullscreenButton.classList.toggle('active', controlsLocked);
+        fullscreenButton.setAttribute('aria-label', controlsLocked ? '解锁控制' : '锁定控制');
     }
 }

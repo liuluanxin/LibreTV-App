@@ -53,21 +53,32 @@ async function fetchSearchJson(apiUrl) {
     }
 }
 
-function renderSearchResults(results) {
+let searchRenderTimer = null;
+
+function scheduleSearchRender(results) {
+    clearTimeout(searchRenderTimer);
+    searchRenderTimer = setTimeout(function () {
+        renderSearchResults(results);
+    }, 160);
+}
+
+function renderSearchResults(results, options) {
     const resultsDiv = document.getElementById('results');
     const searchResultsCount = document.getElementById('searchResultsCount');
     if (searchResultsCount) searchResultsCount.textContent = String(results.length);
     if (!resultsDiv) return;
 
     if (!results.length) {
+        const failed = options && options.failed;
         resultsDiv.innerHTML = `
             <div class="col-span-full text-center py-16">
                 <svg class="mx-auto h-12 w-12 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                           d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <h3 class="mt-2 text-lg font-medium text-gray-400">没有找到匹配的结果</h3>
-                <p class="mt-1 text-sm text-gray-500">请尝试其他关键词或更换数据源</p>
+                <h3 class="mt-2 text-lg font-medium text-gray-400">${failed ? '搜索失败' : '没有找到匹配的结果'}</h3>
+                <p class="mt-1 text-sm text-gray-500">${failed ? '片源暂时不可用，请稍后重试或更换数据源' : '请尝试其他关键词或更换数据源'}</p>
+                ${failed ? '<button type="button" class="mine-action-btn" style="max-width:160px;margin:16px auto 0" onclick="search()">重试</button>' : ''}
             </div>
         `;
         return;
@@ -212,9 +223,11 @@ async function search() {
     const resultsAreaEl = document.getElementById('resultsArea');
     if (resultsAreaEl) resultsAreaEl.classList.remove('hidden');
     if (typeof setHomeSearchSuggestionsVisible === 'function') setHomeSearchSuggestionsVisible(false);
+    hideSearchCandidates();
 
     let allResults = [];
     let finishedCount = 0;
+    let failedCount = 0;
     renderSearchResults([]);
 
     try {
@@ -225,17 +238,19 @@ async function search() {
                 if (sourceResults.length) {
                     allResults = allResults.concat(sourceResults);
                     const visibleResults = filterSearchResults(allResults);
-                    renderSearchResults(visibleResults);
+                    scheduleSearchRender(visibleResults);
                     sessionStorage.setItem('lastSearchResults', JSON.stringify(visibleResults));
                     if (typeof hideLoading === 'function') hideLoading();
                 }
             } catch (error) {
+                failedCount += 1;
                 console.warn(`API ${apiId} 搜索失败:`, error);
             } finally {
                 finishedCount += 1;
                 if (requestId === currentSearchRequestId && finishedCount === selectedAPIs.length) {
+                    clearTimeout(searchRenderTimer);
                     const visibleResults = filterSearchResults(allResults);
-                    renderSearchResults(visibleResults);
+                    renderSearchResults(visibleResults, { failed: !visibleResults.length && failedCount === selectedAPIs.length });
                     sessionStorage.setItem('lastSearchResults', JSON.stringify(visibleResults));
                     if (typeof hideLoading === 'function') hideLoading();
                 }
@@ -249,6 +264,164 @@ async function search() {
     }
 }
 
+let searchCandidateRequestId = 0;
+let searchCandidateTimer = null;
+
+function hideSearchCandidates() {
+    const box = document.getElementById('home-search-candidates');
+    if (!box) return;
+    box.classList.add('hidden');
+    box.innerHTML = '';
+}
+
+function collectLocalSearchCandidates(query) {
+    const normalized = String(query || '').trim().toLowerCase();
+    const seen = new Set();
+    const items = [];
+
+    function addTitle(title, meta) {
+        const safeTitle = String(title || '').trim();
+        const key = safeTitle.toLowerCase();
+        if (!safeTitle || seen.has(key)) return;
+        if (normalized && !key.includes(normalized)) return;
+        seen.add(key);
+        items.push({ title: safeTitle, meta: meta || '本地记录' });
+    }
+
+    if (typeof getSearchHistory === 'function') {
+        getSearchHistory().forEach(item => addTitle(item && item.text, '最近搜索'));
+    }
+    if (typeof getViewingHistory === 'function') {
+        getViewingHistory().forEach(item => addTitle(item && item.title, '最近看过'));
+    }
+    return items;
+}
+
+async function fetchRemoteSearchCandidates(query) {
+    const apiIds = Array.isArray(selectedAPIs) ? selectedAPIs.slice(0, 3) : [];
+    const collected = [];
+    await Promise.all(apiIds.map(async function(apiId) {
+        try {
+            let apiBaseUrl = '';
+            let apiName = apiId;
+            if (String(apiId).startsWith('custom_')) {
+                const customApi = typeof getCustomApiInfo === 'function' ? getCustomApiInfo(String(apiId).replace('custom_', '')) : null;
+                if (!customApi) return;
+                apiBaseUrl = customApi.url;
+                apiName = customApi.name;
+            } else if (typeof API_SITES !== 'undefined' && API_SITES[apiId]) {
+                apiBaseUrl = API_SITES[apiId].api;
+                apiName = API_SITES[apiId].name;
+            }
+            if (!apiBaseUrl || (typeof isSafeHttpUrl === 'function' && !isSafeHttpUrl(apiBaseUrl))) return;
+            const data = await fetchSearchJson(apiBaseUrl + API_CONFIG.search.path + encodeURIComponent(query));
+            const list = data && Array.isArray(data.list) ? data.list : [];
+            list.slice(0, 8).forEach(function(item) {
+                if (!item || !item.vod_name) return;
+                collected.push({
+                    title: String(item.vod_name).trim(),
+                    meta: [item.type_name, item.vod_year, apiName].filter(Boolean).join(' · ')
+                });
+            });
+        } catch (error) {
+            console.warn('搜索候选加载失败:', apiId, error);
+        }
+    }));
+    return collected;
+}
+
+function renderSearchCandidates(items, query) {
+    const box = document.getElementById('home-search-candidates');
+    if (!box) return;
+    if (!query) {
+        hideSearchCandidates();
+        return;
+    }
+    box.classList.remove('hidden');
+    if (!items.length) {
+        box.innerHTML = '<div class="home-search-candidate-empty">没有找到相近片名，可以继续输入，或直接点搜索</div>';
+        return;
+    }
+    box.innerHTML = items.map(function(item) {
+        const title = typeof escapeHtml === 'function' ? escapeHtml(item.title) : item.title;
+        const meta = typeof escapeHtml === 'function' ? escapeHtml(item.meta || '') : (item.meta || '');
+        return '<button type="button" class="home-search-candidate" data-candidate-title="' + title + '">' +
+            '<span class="home-search-candidate-title">' + title + '</span>' +
+            (meta ? '<span class="home-search-candidate-meta">' + meta + '</span>' : '') +
+            '</button>';
+    }).join('');
+}
+
+function mergeSearchCandidates(localItems, remoteItems) {
+    const seen = new Set();
+    const merged = [];
+    localItems.concat(remoteItems).forEach(function(item) {
+        const key = String(item.title || '').trim().toLowerCase();
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        merged.push(item);
+    });
+    return merged.slice(0, 12);
+}
+
+async function updateSearchCandidates() {
+    const input = document.getElementById('searchInput');
+    const query = input ? input.value.trim().substring(0, (SECURITY_CONFIG && SECURITY_CONFIG.maxQueryLength) || 100) : '';
+    const requestId = ++searchCandidateRequestId;
+    if (!query) {
+        const recentItems = collectLocalSearchCandidates('');
+        if (recentItems.length) renderSearchCandidates(recentItems.slice(0, 8), 'recent');
+        else hideSearchCandidates();
+        if (typeof setHomeSearchSuggestionsVisible === 'function') setHomeSearchSuggestionsVisible(true);
+        return;
+    }
+
+    if (typeof openHomeSearch === 'function' && typeof isHomeSearchOpen === 'function' && !isHomeSearchOpen()) {
+        openHomeSearch();
+    }
+    const resultsArea = document.getElementById('resultsArea');
+    if (resultsArea) resultsArea.classList.add('hidden');
+    if (typeof setHomeSearchSuggestionsVisible === 'function') setHomeSearchSuggestionsVisible(false);
+
+    const localItems = collectLocalSearchCandidates(query);
+    renderSearchCandidates(localItems, query);
+    const remoteItems = await fetchRemoteSearchCandidates(query);
+    if (requestId !== searchCandidateRequestId) return;
+    renderSearchCandidates(mergeSearchCandidates(localItems, remoteItems), query);
+}
+
+function scheduleSearchCandidates() {
+    clearTimeout(searchCandidateTimer);
+    searchCandidateTimer = setTimeout(function() {
+        updateSearchCandidates();
+    }, 280);
+}
+
+function bindSearchCandidateInput() {
+    const input = document.getElementById('searchInput');
+    const box = document.getElementById('home-search-candidates');
+    if (input && input.dataset.candidateBound !== '1') {
+        input.dataset.candidateBound = '1';
+        input.addEventListener('input', scheduleSearchCandidates);
+    }
+    if (box && box.dataset.candidateBound !== '1') {
+        box.dataset.candidateBound = '1';
+        box.addEventListener('click', function(event) {
+            const button = event.target.closest('[data-candidate-title]');
+            if (!button) return;
+            const title = button.getAttribute('data-candidate-title') || '';
+            if (typeof fillAndSearch === 'function') fillAndSearch(title);
+            else {
+                const inputEl = document.getElementById('searchInput');
+                if (inputEl) inputEl.value = title;
+                search();
+            }
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', bindSearchCandidateInput);
+
 function restoreSavedSearchResults() {
     const raw = sessionStorage.getItem('lastSearchResults');
     const query = sessionStorage.getItem('lastSearchQuery');
@@ -258,7 +431,6 @@ function restoreSavedSearchResults() {
         if (!Array.isArray(results)) return false;
         const input = document.getElementById('searchInput');
         if (input) input.value = query;
-        if (typeof openHomeSearch === 'function') openHomeSearch();
         const resultsAreaEl = document.getElementById('resultsArea');
         if (resultsAreaEl) resultsAreaEl.classList.remove('hidden');
         if (typeof setHomeSearchSuggestionsVisible === 'function') setHomeSearchSuggestionsVisible(false);

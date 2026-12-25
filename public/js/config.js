@@ -12,19 +12,19 @@ const PASSWORD_CONFIG = {
 
 // 网站信息配置
 const SITE_CONFIG = {
-    name: '宇宙视频',
-    url: 'https://libretv.is-an.org',
+    name: '宇宙',
+    url: 'https://github.com/liuluanxin/spaceTV',
     description: '免费在线视频搜索与观看平台',
-    logo: './image/retrotv_5520.png',
-    version: '1.1.0'
+    logo: './image/app-icon.png',
+    version: '1.3.0'
 };
 
 // API站点配置
 const API_SITES = {
     dyttzy: {
-        api: 'http://caiji.dyttzyapi.com',
+        api: 'https://caiji.dyttzyapi.com',
         name: '电影天堂资源',
-        detail: 'http://caiji.dyttzyapi.com',
+        detail: 'https://caiji.dyttzyapi.com',
     },
     ruyi: {
         api: 'https://cj.rycjapi.com',

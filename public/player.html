@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>宇宙视频 播放器</title>
+    <title>宇宙 播放器</title>
 
     <!-- Favicon -->
     <link rel="icon" href="./image/app-icon.png">
@@ -14,19 +14,20 @@
     <script src="js/theme.js"></script>
     <script src="js/wakelock.js"></script>
     <script src="js/version-check.js"></script>
-    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/styles.css?v=cleanup1">
     <link rel="stylesheet" href="css/player.css">
-    <link rel="stylesheet" href="css/theme.css">
-    <link rel="stylesheet" href="css/cinema.css">
+    <link rel="stylesheet" href="css/theme.css?v=cleanup1">
+    <link rel="stylesheet" href="css/cinema.css?v=cleanup1">
+    <link rel="stylesheet" href="css/space-ui.css?v=spaceui11">
 </head>
-<body>
+<body class="player-page">
     <header class="bg-[#111] p-4 flex items-center border-b border-[#333] gap-2 player-header">
         <div class="flex items-center min-w-0">
             <a href="#" onclick="goHomeAndClosePlayer(event)" class="flex items-center min-w-0">
                 <svg class="w-8 h-8 mr-2 text-[#00ccff] logo-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
                 </svg>
-                <h1 class="text-xl font-bold gradient-text logo-text">宇宙视频</h1>
+                <h1 class="text-xl font-bold gradient-text logo-text">宇宙</h1>
             </a>
         </div>
         <h2 id="videoTitle" class="text-xl font-semibold flex-1 text-center overflow-x-auto whitespace-nowrap truncate custom-title-scroll"></h2>
@@ -62,6 +63,19 @@
         <div id="playerContainer" class="player-container">
             <div class="relative">
                 <div id="player"></div>
+                <div id="seekSwipeHint" class="seek-swipe-hint" aria-live="polite"></div>
+                <button type="button" id="fullscreenLockBtn" class="fullscreen-lock-btn" onclick="toggleControlsLock()" aria-label="锁定控制">
+                    <svg id="fullscreenLockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>
+                    </svg>
+                    <span id="fullscreenLockText">锁定</span>
+                </button>
+                <div class="shortcut-hint" id="shortcutHint" aria-live="polite">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="shortcutIcon">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                    </svg>
+                    <span id="shortcutText"></span>
+                </div>
                 <div class="loading-container" id="loading">
                     <div class="loading-spinner"></div>
                 </div>
@@ -145,14 +159,6 @@
         </div>
     </main>
 
-    <!-- 添加快捷键提示元素 -->
-    <div class="shortcut-hint" id="shortcutHint">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" id="shortcutIcon">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-        </svg>
-        <span id="shortcutText"></span>
-    </div>
-
     <!-- 页脚区域 -->
     <footer class="footer mt-2 py-6 border-t border-[#333] bg-[#0a0a0a]">
         <div class="container mx-auto px-4">
@@ -162,9 +168,9 @@
                         <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
                         </svg>
-                        <span class="gradient-text font-bold">宇宙视频</span>
+                        <span class="gradient-text font-bold">宇宙</span>
                     </div>
-                    <p class="text-gray-500 text-sm mt-2 text-center md:text-left">© 2025 宇宙视频 - 自由观影，畅享精彩</p>
+                    <p class="text-gray-500 text-sm mt-2 text-center md:text-left">© 2025 宇宙 - 自由观影，畅享精彩</p>
                 </div>
                 
                 <div class="text-center md:text-right">
@@ -182,31 +188,6 @@
         </div>
     </footer>
 
-    <!-- Mobile Bottom Navigation Bar -->
-    <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 bg-[#1a1a1a] border-t border-[#333] flex justify-around items-center h-16 z-50 md:hidden">
-        <button onclick="goHomeAndClosePlayer(event)" class="flex flex-col items-center justify-center text-gray-400 hover:text-white active:text-pink-600 transition-colors p-2 flex-1">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
-            <span class="text-xs">首页</span>
-        </button>
-        <button onclick="playPreviousEpisode()" class="flex flex-col items-center justify-center text-gray-400 hover:text-white active:text-pink-600 transition-colors p-2 flex-1">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-            <span class="text-xs">上一集</span>
-        </button>
-        <button onclick="playNextEpisode()" class="flex flex-col items-center justify-center text-gray-400 hover:text-white active:text-pink-600 transition-colors p-2 flex-1">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-            <span class="text-xs">下一集</span>
-        </button>
-        <button onclick="toggleControlsLock()" id="mobileLockToggle" class="flex flex-col items-center justify-center text-gray-400 hover:text-white active:text-pink-600 transition-colors p-2 flex-1">
-            <svg id="mobileLockIcon" class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <!-- Unlocked icon path -->
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11V7a3 3 0 00-6 0v4m-3 4h12v6H6v-6z"></path>
-                <!-- Locked icon path (initially hidden or switched by JS) -->
-                <!-- <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path> -->
-            </svg>
-            <span class="text-xs" id="mobileLockText">锁定</span>
-        </button>
-    </nav>
-
     <!-- 引入纯 JS sha256（HTTP 下依然可用） -->
     <script src="libs/sha256.min.js"></script>
     <script>
@@ -217,19 +198,19 @@
     <script src="libs/hls.min.js" crossorigin="anonymous"></script>
     <script src="libs/DPlayer.min.js" crossorigin="anonymous"></script>
 
+    <script src="js/version_data.js"></script>
     <script src="js/config.js"></script>
-    <script src="js/app_utils.js"></script>
+    <script src="js/app_utils.js?v=history1"></script>
     <script src="js/password.js"></script>
-    <script src="js/ui.js"></script>
+    <script src="js/ui.js?v=cleanup1"></script>
 
     <!-- Refactored Player Scripts -->
     <script src="js/player_vars.js"></script>
-    <script src="js/player_ui_helpers.js"></script>
-    <script src="js/player_utils.js"></script>
-    <script src="js/player_navigation.js"></script>
-    <script src="js/player_dplayer_handler.js"></script>
-    <script src="js/player_core_logic.js"></script>
-    <script src="js/player.js"></script> <!-- This is now a placeholder, logs to console -->
+    <script src="js/player_ui_helpers.js?v=speedhint1"></script>
+    <script src="js/player_utils.js?v=history1"></script>
+    <script src="js/player_navigation.js?v=cleanup1"></script>
+    <script src="js/player_dplayer_handler.js?v=progress1"></script>
+    <script src="js/player_core_logic.js?v=progress1"></script>
 
     <script>
         // 创建全局环境变量对象
@@ -241,14 +222,7 @@
         
         function goHomeAndClosePlayer(event) {
             if (event) event.preventDefault();
-            if (window.self !== window.top && window.parent && typeof window.parent.closeVideoPlayer === 'function') {
-                window.parent.closeVideoPlayer();
-                // Assuming closeVideoPlayer in parent will also handle restoring home view / re-fetching data
-            } else {
-                // Fallback if not in iframe or parent function not found
-                console.log('Fallback navigation to index.html from player page logo click.');
-                window.location.href = 'index.html'; 
-            }
+            window.location.href = 'index.html';
         }
         
         // 改进返回上一页功能
@@ -290,48 +264,6 @@
             goBack();
             return true;
         };
-    </script>
-    <!-- Bottom Navigation Bar -->
-    <nav id="bottomNav" class="hidden">
-        <button data-page="home" onclick="navigateToIndexPageTab('home', event)" class="nav-item flex flex-col items-center justify-center text-gray-400 hover:text-white transition-colors p-2">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
-            <span class="text-xs">首页</span>
-        </button>
-        <button data-page="filter" onclick="navigateToIndexPageTab('filter', event)" class="nav-item flex flex-col items-center justify-center text-gray-400 hover:text-white transition-colors p-2">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
-            <span class="text-xs">筛选</span>
-        </button>
-        <button data-page="history" onclick="navigateToIndexPageTab('history', event)" class="nav-item flex flex-col items-center justify-center text-gray-400 hover:text-white transition-colors p-2">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            <span class="text-xs">历史</span>
-        </button>
-        <button data-page="settings" onclick="navigateToIndexPageTab('settings', event)" class="nav-item flex flex-col items-center justify-center text-gray-400 hover:text-white transition-colors p-2">
-            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-            <span class="text-xs">设置</span>
-        </button>
-    </nav>
-    <script>
-        function navigateToIndexPageTab(pageId, event) {
-            if (event) {
-                event.preventDefault(); // Prevent default button action
-                event.stopPropagation(); // Stop other listeners if any
-            }
-            sessionStorage.setItem('activeTab', pageId);
-
-            // If 'home' is clicked from player, reset home page state for a fresh view
-            if (pageId === 'home') {
-                sessionStorage.removeItem('homePageState'); 
-                // Clear Douban API caches to ensure fresh data if API mode changed
-                for (let i = 0; i < sessionStorage.length; i++) {
-                    const key = sessionStorage.key(i);
-                    if (key && key.startsWith('douban_api_cache_')) {
-                        sessionStorage.removeItem(key);
-                        i--; // Adjust index due to removal
-                    }
-                }
-            }
-            window.location.href = 'index.html';
-        }
     </script>
 </body>
 </html>

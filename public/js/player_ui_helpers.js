@@ -1,14 +1,27 @@
 // Player UI Helper Functions
 
-function showShortcutHint(text, direction) {
+function showShortcutHint(text, direction, options) {
     const hintElement = document.getElementById('shortcutHint');
     const textElement = document.getElementById('shortcutText');
     const iconElement = document.getElementById('shortcutIcon');
+    if (!hintElement || !textElement || !iconElement) return;
     if (shortcutHintTimeout) clearTimeout(shortcutHintTimeout);
+    const sticky = !!(options && options.sticky);
     textElement.textContent = text;
+    hintElement.classList.toggle('speed-hint', sticky);
     iconElement.innerHTML = direction === 'left' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>' : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>';
     hintElement.classList.add('show');
+    if (sticky) return;
     shortcutHintTimeout = setTimeout(() => hintElement.classList.remove('show'), 2000);
+}
+
+function hideShortcutHint() {
+    const hintElement = document.getElementById('shortcutHint');
+    if (shortcutHintTimeout) clearTimeout(shortcutHintTimeout);
+    if (hintElement) {
+        hintElement.classList.remove('show');
+        hintElement.classList.remove('speed-hint');
+    }
 }
 
 function showError(message) {
