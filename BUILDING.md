@@ -5,7 +5,7 @@
 ## 1. 环境准备
 
 确保你已经安装了 [Node.js](https://nodejs.org/) 和 Rust。然后根据 Tauri 官方文档为你的操作系统配置好 Tauri 开发环境：
-- [Tauri 前置依赖安装指南](https://tauri.app/v1/guides/getting-started/prerequisites)
+- [Tauri 前置依赖安装指南](https://v2.tauri.app/start/prerequisites/)
 
 安装项目依赖：
 ```bash

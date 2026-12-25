@@ -2,11 +2,17 @@
 <html lang="zh">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="refresh" content="0; url=player.html">
     <title>重定向到播放器</title>
     <link rel="manifest" href="manifest.json">
+    <script>
+        location.replace('player.html' + location.search + location.hash);
+    </script>
 </head>
 <body>
-    <p>如果您没有被自动重定向，请<a href="player.html">点击这里</a>前往播放页面。</p>
+    <p>如果您没有被自动重定向，请<a id="watchFallback" href="player.html">点击这里</a>前往播放页面。</p>
+    <script>
+        var fallback = document.getElementById('watchFallback');
+        if (fallback) fallback.href = 'player.html' + location.search + location.hash;
+    </script>
 </body>
 </html>

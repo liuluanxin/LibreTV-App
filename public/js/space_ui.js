@@ -459,6 +459,11 @@ function bindPlaybackSettings() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    const versionEl = document.getElementById('appVersionLabel');
+    if (versionEl) {
+        const version = window.APP_VERSION || (window.SITE_CONFIG && SITE_CONFIG.version) || '';
+        versionEl.textContent = version ? '版本 ' + version : '';
+    }
     bindDiscoverChips();
     bindDiscoverRetry();
     bindSubscribeActions();

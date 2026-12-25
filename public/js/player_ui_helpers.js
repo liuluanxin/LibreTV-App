@@ -101,8 +101,8 @@ function renderEpisodes() {
         const isActive = realIndex === currentEpisodeIndex;
         
         html += `
-            <button id="episode-${realIndex}" 
-                    onclick="playEpisode(${realIndex})" 
+            <button id="episode-${realIndex}" type="button"
+                    data-action="playEpisode" data-index="${realIndex}" 
                     class="px-4 py-2 ${isActive ? 'episode-active' : '!bg-[#222] hover:!bg-[#333] hover:!shadow-none'} !border ${isActive ? '!border-blue-500' : '!border-[#333]'} rounded-lg transition-colors text-center episode-btn">
                 第${realIndex + 1}集
             </button>

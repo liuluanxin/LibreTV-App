@@ -352,6 +352,18 @@ html, body, .page-bg {
     font-style: normal;
 }
 
+.search-retry-btn {
+    max-width: 160px;
+    margin: 16px auto 0;
+}
+
+.mine-version {
+    margin: 16px 4px 0;
+    color: #9ca3af;
+    font-size: 12px;
+    text-align: center;
+}
+
 .mine-panel-head,
 .subpage-head {
     display: flex;

@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="css/styles.css?v=cleanup1">
     <link rel="stylesheet" href="css/theme.css?v=minefix1">
     <link rel="stylesheet" href="css/cinema.css?v=cleanup1">
-    <link rel="stylesheet" href="css/space-ui.css?v=cleanup1">
+    <link rel="stylesheet" href="css/space-ui.css?v=csp1">
 </head>
 <body class="page-bg text-white flex flex-col min-h-screen">
     <!-- Main Content Area -->
@@ -26,7 +26,7 @@
         <!-- Tab Content: Home -->
         <div id="page-home" class="page-content hidden home-page">
             <header class="app-topbar">
-                <a href="#" onclick="if (typeof closeHomeSearch === 'function') closeHomeSearch(); navigateToTab('home'); return false;" class="app-brand">宇宙</a>
+                <a href="#" data-action="brandHome" class="app-brand">宇宙</a>
                 <div id="searchArea" class="home-search-bar">
                     <div class="home-search-field">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -36,8 +36,8 @@
                                autocomplete="off"
                                aria-label="视频搜索框">
                     </div>
-                    <button type="button" onclick="search()" class="home-search-submit" aria-label="搜索按钮">搜索</button>
-                    <button type="button" id="homeSearchCancel" class="home-search-cancel hidden" onclick="closeHomeSearch()">取消</button>
+                    <button type="button" data-action="search" class="home-search-submit" aria-label="搜索按钮">搜索</button>
+                    <button type="button" id="homeSearchCancel" class="home-search-cancel hidden" data-action="closeHomeSearch">取消</button>
                 </div>
             </header>
 
@@ -89,25 +89,25 @@
                 </section>
 
                 <div class="home-quick-actions">
-                    <button type="button" class="home-quick-btn" onclick="openHomeShortcut('ranking')">
+                    <button type="button" class="home-quick-btn" data-action="openHomeShortcut" data-shortcut="ranking">
                         <span class="home-quick-icon home-quick-rank" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><path d="M5 19V10h4v9H5Zm5 0V5h4v14h-4Zm5 0v-6h4v6h-4Z" fill="currentColor"/></svg>
                         </span>
                         <span>排行榜</span>
                     </button>
-                    <button type="button" class="home-quick-btn" onclick="navigateToTab('filter')">
+                    <button type="button" class="home-quick-btn" data-action="navigateToTab" data-page="filter">
                         <span class="home-quick-icon home-quick-lib" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="7" height="7" rx="1.5"/><rect x="13" y="5" width="7" height="7" rx="1.5"/><rect x="4" y="14" width="7" height="7" rx="1.5"/><rect x="13" y="14" width="7" height="7" rx="1.5"/></svg>
                         </span>
                         <span>片库</span>
                     </button>
-                    <button type="button" class="home-quick-btn" onclick="openMineListFromHome('favorites')">
+                    <button type="button" class="home-quick-btn" data-action="openMineListFromHome" data-list="favorites">
                         <span class="home-quick-icon home-quick-fav" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 4 2.2 4.6 5 .7-3.6 3.5.9 5.1L12 15.8 7.5 18l.9-5.1L4.8 9.3l5-.7L12 4Z"/></svg>
                         </span>
                         <span>收藏</span>
                     </button>
-                    <button type="button" class="home-quick-btn" onclick="openMineListFromHome('history')">
+                    <button type="button" class="home-quick-btn" data-action="openMineListFromHome" data-list="history">
                         <span class="home-quick-icon home-quick-his" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.5l3 1.8"/></svg>
                         </span>
@@ -120,7 +120,7 @@
                 <section id="continue-watching" class="continue-watching hidden">
                     <div class="home-section-head">
                         <h2>继续观看</h2>
-                        <button type="button" class="cinema-more" onclick="navigateToTab('history')" aria-label="查看全部历史">›</button>
+                        <button type="button" class="cinema-more" data-action="navigateToTab" data-page="history" aria-label="查看全部历史">›</button>
                     </div>
                     <div id="continue-watching-track" class="continue-watching-track"></div>
                 </section>
@@ -139,7 +139,7 @@
         <div id="page-filter" class="page-content hidden">
             <header class="page-plain-top">
                 <h1>片库</h1>
-                <button type="button" class="app-top-icon" onclick="navigateToTab('search')" aria-label="搜索">
+                <button type="button" class="app-top-icon" data-action="navigateToTab" data-page="search" aria-label="搜索">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 </button>
             </header>
@@ -148,7 +148,7 @@
             <div id="library-filter-sheet" class="library-filter-sheet hidden" hidden>
                 <div class="library-filter-sheet-head">
                     <b id="library-filter-sheet-title">筛选</b>
-                    <button type="button" onclick="closeLibraryFilterSheet()">关闭</button>
+                    <button type="button" data-action="closeLibraryFilterSheet">关闭</button>
                 </div>
                 <div id="library-filter-sheet-opts" class="library-filter-sheet-opts"></div>
             </div>
@@ -170,20 +170,20 @@
         <div id="page-discover" class="page-content hidden">
             <header class="page-center-top">
                 <h1>发现</h1>
-                <button type="button" class="app-top-icon" onclick="navigateToTab('search')" aria-label="搜索">
+                <button type="button" class="app-top-icon" data-action="navigateToTab" data-page="search" aria-label="搜索">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 </button>
             </header>
             <div class="discover-ranks">
-                <button type="button" class="discover-rank" data-discover-rank="hot" onclick="openHomeShortcut('ranking')">
+                <button type="button" class="discover-rank" data-discover-rank="hot" data-action="openDiscoverRank" data-rank="hot">
                     <span class="discover-rank-cover"><span class="discover-rank-badge">热播</span></span>
                     <b>热播榜</b>
                 </button>
-                <button type="button" class="discover-rank" data-discover-rank="new" onclick="navigateToCategoryView('新片榜', 'movie', { title: '新片榜', typeForCatView: 'movie', apiTag: '最新', apiSort: 'time', useNewApi: true, apiParams: { tags: '电影', sort: 'R' } })">
+                <button type="button" class="discover-rank" data-discover-rank="new" data-action="openDiscoverRank" data-rank="new">
                     <span class="discover-rank-cover"><span class="discover-rank-badge">新片</span></span>
                     <b>新片榜</b>
                 </button>
-                <button type="button" class="discover-rank" data-discover-rank="rating" onclick="navigateToCategoryView('口碑榜', 'movie', { title: '口碑榜', typeForCatView: 'movie', apiTag: '豆瓣高分', apiSort: 'rank', useNewApi: true, apiParams: { tags: '电影', sort: 'S' } })">
+                <button type="button" class="discover-rank" data-discover-rank="rating" data-action="openDiscoverRank" data-rank="rating">
                     <span class="discover-rank-cover"><span class="discover-rank-badge">口碑</span></span>
                     <b>口碑榜</b>
                 </button>
@@ -202,7 +202,7 @@
             <section class="home-tag-section">
                 <div class="home-section-head">
                     <h2>大家都在看</h2>
-                    <button type="button" class="cinema-more" onclick="navigateToTab('filter')" aria-label="查看片库">›</button>
+                    <button type="button" class="cinema-more" data-action="navigateToTab" data-page="filter" aria-label="查看片库">›</button>
                 </div>
                 <div id="discover-watching" class="discover-hscroll"></div>
             </section>
@@ -221,9 +221,9 @@
         <!-- Tab Content: History -->
         <div id="page-history" class="page-content hidden">
             <div class="subpage-head">
-                <button type="button" class="mine-back" onclick="returnFromMineList()" aria-label="返回">‹</button>
+                <button type="button" class="mine-back" data-action="returnFromMineList" aria-label="返回">‹</button>
                 <h2>观看记录</h2>
-                <button type="button" onclick="clearViewingHistory()" class="mine-action-btn mine-action-btn-danger">清空历史记录</button>
+                <button type="button" data-action="clearViewingHistory" class="mine-action-btn mine-action-btn-danger">清空历史记录</button>
             </div>
             <div id="historyList" class="pb-4">
                 <!-- 历史记录将在这里动态显示 -->
@@ -234,7 +234,7 @@
         <!-- Tab Content: Favorites -->
         <div id="page-favorites" class="page-content hidden">
             <div class="subpage-head">
-                <button type="button" class="mine-back" onclick="returnFromMineList()" aria-label="返回">‹</button>
+                <button type="button" class="mine-back" data-action="returnFromMineList" aria-label="返回">‹</button>
                 <h2>我的收藏</h2>
             </div>
             <div id="favoritesList" class="pb-4">
@@ -244,7 +244,7 @@
 
         <div id="page-subscribe" class="page-content hidden">
             <div class="subpage-head">
-                <button type="button" class="mine-back" onclick="returnFromMineList()" aria-label="返回">‹</button>
+                <button type="button" class="mine-back" data-action="returnFromMineList" aria-label="返回">‹</button>
                 <h2>追剧列表</h2>
             </div>
             <div id="subscribeList" class="pb-4">
@@ -259,25 +259,26 @@
                     <h1>我的</h1>
                 </header>
                 <div class="mine-group">
-                    <button type="button" class="mine-row" onclick="navigateToTab('history')"><span>观看记录</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="navigateToTab('favorites')"><span>我的收藏</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="navigateToTab('subscribe')"><span>追剧列表</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="navigateToTab" data-page="history"><span>观看记录</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="navigateToTab" data-page="favorites"><span>我的收藏</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="navigateToTab" data-page="subscribe"><span>追剧列表</span><i>›</i></button>
                 </div>
                 <div class="mine-group">
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-sources', '数据源设置')"><span>数据源设置</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-custom', '自定义API')"><span>自定义API</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-switches', '功能开关')"><span>功能开关</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-theme', '画面效果')"><span>画面效果</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-sources" data-title="数据源设置"><span>数据源设置</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-custom" data-title="自定义API"><span>自定义API</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-switches" data-title="功能开关"><span>功能开关</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-theme" data-title="画面效果"><span>画面效果</span><i>›</i></button>
                 </div>
                 <div class="mine-group">
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-play', '播放设置')"><span>播放设置</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-config', '导入导出配置')"><span>导入导出配置</span><i>›</i></button>
-                    <button type="button" class="mine-row" onclick="openMineSection('mine-section-help', '帮助反馈')"><span>帮助反馈</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-play" data-title="播放设置"><span>播放设置</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-config" data-title="导入导出配置"><span>导入导出配置</span><i>›</i></button>
+                    <button type="button" class="mine-row" data-action="openMineSection" data-section="mine-section-help" data-title="帮助反馈"><span>帮助反馈</span><i>›</i></button>
                 </div>
+                <p id="appVersionLabel" class="mine-version"></p>
             </div>
             <div id="mine-panel" class="hidden">
                 <div class="mine-panel-head">
-                    <button type="button" class="mine-back" onclick="closeMineSection()" aria-label="返回我的">‹</button>
+                    <button type="button" class="mine-back" data-action="closeMineSection" aria-label="返回我的">‹</button>
                     <h2 id="mine-panel-title">设置</h2>
                 </div>
             <div class="space-y-5 max-w-2xl mx-auto">
@@ -298,9 +299,9 @@
                     
                     <!-- 批量操作按钮 -->
                     <div class="flex space-x-2 mb-3">
-                        <button onclick="selectAllAPIs(true)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选</button>
-                        <button onclick="selectAllAPIs(false)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全不选</button>
-                        <button onclick="selectAllAPIs(true, true)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选普通资源</button>
+                        <button type="button" data-action="selectAllAPIs" data-checked="true" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选</button>
+                        <button type="button" data-action="selectAllAPIs" data-checked="false" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全不选</button>
+                        <button type="button" data-action="selectAllAPIs" data-checked="true" data-normal="true" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选普通资源</button>
                     </div>
                     
                     <!-- API选择区域 - 使用滚动区域 -->
@@ -321,7 +322,7 @@
                 <div id="mine-section-custom" class="mine-section p-3 bg-[#151515] rounded-lg shadow-inner">
                     <div class="flex justify-between items-center mb-2">
                         <label class="block text-sm font-medium text-gray-400 border-b border-[#333] w-full pb-1">自定义API</label>
-                        <button onclick="showAddCustomApiForm()" class="bg-[#333] hover:bg-[#444] text-white w-6 h-6 rounded-full text-center leading-none text-lg ml-1">+</button>
+                        <button type="button" data-action="showAddCustomApiForm" class="bg-[#333] hover:bg-[#444] text-white w-6 h-6 rounded-full text-center leading-none text-lg ml-1">+</button>
                     </div>
                     <div id="customApisList" class="overflow-y-auto mb-2">
                         <!-- 自定义API将显示在这里 -->
@@ -339,8 +340,8 @@
                             <label for="customApiIsAdult" class="ml-2 text-xs text-pink-400">黄色资源站</label>
                         </div>
                         <div class="flex space-x-2">
-                            <button onclick="addCustomApi()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs">添加</button>
-                            <button onclick="cancelAddCustomApi()" class="bg-[#444] hover:bg-[#555] text-white px-3 py-1 rounded text-xs">取消</button>
+                            <button type="button" data-action="addCustomApi" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs">添加</button>
+                            <button type="button" data-action="cancelAddCustomApi" class="bg-[#444] hover:bg-[#555] text-white px-3 py-1 rounded text-xs">取消</button>
                         </div>
                     </div>
                 </div>
@@ -422,16 +423,18 @@
                 <div id="mine-section-help" class="mine-section p-3 bg-[#151515] rounded-lg shadow-inner">
                     <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">帮助反馈</label>
                     <p class="text-sm text-gray-400">搜索不到内容时，可在数据源设置里更换接口，或添加自定义API。</p>
-                    <p class="text-sm text-gray-400 mt-2">观看记录和收藏保存在本机，不需要登录。</p>
-                    <p class="text-sm text-gray-400 mt-2">遇到问题可以到 GitHub 提交反馈。</p>
+                    <p class="text-sm text-gray-400 mt-2">观看记录、收藏、追剧和设置都只保存在本机，不需要登录。</p>
+                    <p class="text-sm text-gray-400 mt-2">遇到问题可以到 GitHub 提交反馈。版权问题也请走同一个入口。</p>
+                    <a class="mine-action-btn" href="about.html">关于我们</a>
+                    <a class="mine-action-btn" href="privacy.html">隐私政策</a>
                     <a class="mine-action-btn" href="https://github.com/liuluanxin/spaceTV/issues" target="_blank" rel="noopener">提交反馈</a>
                 </div>
 
                 <div id="mine-section-config" class="mine-section p-3 bg-[#151515] rounded-lg shadow-inner">
                     <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">导入导出配置</label>
-                    <button type="button" onclick="importConfig()" class="mine-action-btn">导入配置</button>
-                    <button type="button" onclick="exportConfig()" class="mine-action-btn">导出配置</button>
-                    <button type="button" onclick="clearLocalStorage()" class="mine-action-btn mine-action-btn-danger">清除本机数据</button>
+                    <button type="button" data-action="importConfig" class="mine-action-btn">导入配置</button>
+                    <button type="button" data-action="exportConfig" class="mine-action-btn">导出配置</button>
+                    <button type="button" data-action="clearLocalStorage" class="mine-action-btn mine-action-btn-danger">清除本机数据</button>
                 </div>
             </div>
             </div>
@@ -440,7 +443,7 @@
         <!-- Tab Content: Category View (for infinite scroll) -->
         <div id="page-category-view" class="page-content hidden container mx-auto px-4 py-8">
             <div class="flex items-center mb-6">
-                <button onclick="navigateToTab(getValidTabId(sessionStorage.getItem('previousTab') || 'home'))" class="text-pink-400 hover:text-pink-300 mr-4">
+                <button type="button" data-action="navigatePreviousTab" class="text-pink-400 hover:text-pink-300 mr-4">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
                     </svg>
@@ -483,9 +486,9 @@
             <div class="flex justify-between items-center mb-6 flex-none">
                 <h2 id="modalTitle" class="text-2xl font-bold gradient-text break-words pr-4 max-w-[70%]"></h2>
                 <div class="flex items-center gap-2 flex-shrink-0">
-                    <button type="button" id="modalFavoriteBtn" class="modal-favorite-btn" onclick="toggleCurrentFavorite()">收藏</button>
-                    <button type="button" id="modalSubscribeBtn" class="modal-favorite-btn" onclick="toggleCurrentSubscribe()">追剧</button>
-                    <button onclick="closeModal()" class="text-gray-400 hover:text-white text-2xl transition-colors flex-shrink-0">&times;</button>
+                    <button type="button" id="modalFavoriteBtn" class="modal-favorite-btn" data-action="toggleCurrentFavorite">收藏</button>
+                    <button type="button" id="modalSubscribeBtn" class="modal-favorite-btn" data-action="toggleCurrentSubscribe">追剧</button>
+                    <button type="button" data-action="closeModal" class="text-gray-400 hover:text-white text-2xl transition-colors flex-shrink-0">&times;</button>
                 </div>
             </div>
             <div id="modalContent" class="overflow-auto flex-1 min-h-0">
@@ -515,7 +518,7 @@
             </div>
             <div class="mb-6">
                 <p class="text-gray-300 mb-4">请输入密码继续访问</p>
-                <form id="passwordForm" onsubmit="handlePasswordSubmit(); return false;">
+                <form id="passwordForm" data-action="passwordSubmit">
                     <input type="text" name="username" id="username" autocomplete="username" style="display:none" tabindex="-1" aria-hidden="true">
                     <input type="password" id="passwordInput" class="w-full bg-[#111] border border-[#333] text-white px-4 py-3 rounded-lg focus:outline-none focus:border-white transition-colors" placeholder="密码..." autocomplete="new-password">
                     <button id="passwordSubmitBtn" type="submit" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">提交</button>
@@ -587,9 +590,9 @@
         window._jsSha256 = window.sha256;
     </script>
     <script src="js/version_data.js"></script>
-    <script src="js/config.js"></script>
+    <script src="js/config.js?v=csp1"></script>
     <script src="js/app_utils.js?v=history1"></script>
-    <script src="js/ui.js?v=cleanup1"></script>
+    <script src="js/ui.js?v=csp1"></script>
     <script src="js/apiUtils.js"></script>
     <script src="js/apiRequestCore.js"></script>
     <script src="js/apiSearchHandlers.js"></script>
@@ -598,10 +601,10 @@
     <script src="js/password.js"></script>
     <script src="js/app_globals.js"></script>
     <script src="js/app_init.js?v=lockbar1"></script>
-    <script src="js/api_management.js"></script>
+    <script src="js/api_management.js?v=csp1"></script>
     <script src="js/app_event_listeners.js"></script>
-    <script src="js/search_logic.js?v=yuzhou1"></script>
-    <script src="js/details_modal.js"></script>
+    <script src="js/search_logic.js?v=csp1"></script>
+    <script src="js/details_modal.js?v=csp1"></script>
     <script src="js/player_navigation.js"></script>
     <script src="js/config_io.js"></script>
     <script src="js/douban_api.js"></script>
@@ -609,7 +612,8 @@
     <script src="js/douban_logic.js?v=cleanup1"></script>
     <script src="js/douban_filters.js?v=cleanup1"></script>
     <script src="js/app_back.js?v=spaceui13"></script>
-    <script src="js/space_ui.js?v=minefix1"></script>
+    <script src="js/space_ui.js?v=csp1"></script>
+    <script src="js/app_actions.js?v=csp1"></script>
 
     <!-- 环境变量注入脚本 -->
     <script>

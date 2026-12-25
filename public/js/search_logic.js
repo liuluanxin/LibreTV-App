@@ -78,7 +78,7 @@ function renderSearchResults(results, options) {
                 </svg>
                 <h3 class="mt-2 text-lg font-medium text-gray-400">${failed ? '搜索失败' : '没有找到匹配的结果'}</h3>
                 <p class="mt-1 text-sm text-gray-500">${failed ? '片源暂时不可用，请稍后重试或更换数据源' : '请尝试其他关键词或更换数据源'}</p>
-                ${failed ? '<button type="button" class="mine-action-btn" style="max-width:160px;margin:16px auto 0" onclick="search()">重试</button>' : ''}
+                ${failed ? '<button type="button" class="mine-action-btn search-retry-btn" data-action="search">重试</button>' : ''}
             </div>
         `;
         return;

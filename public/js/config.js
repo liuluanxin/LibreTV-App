@@ -16,7 +16,7 @@ const SITE_CONFIG = {
     url: 'https://github.com/liuluanxin/spaceTV',
     description: '免费在线视频搜索与观看平台',
     logo: './image/app-icon.png',
-    version: '1.3.1'
+    version: '1.3.2'
 };
 
 // API站点配置
@@ -104,11 +104,6 @@ const API_SITES = {
     ikun: {
         api: 'https://ikunzyapi.com',
         name: 'iKun资源'
-    },
-    testSource: {
-        api: 'https://www.example.com',
-        name: '空内容测试源',
-        adult: true
     },
     // 下面是一些成人内容的API源，默认隐藏，使用本项目浏览黄色内容违背项目初衷
     // 互联网上传播的色情内容将人彻底客体化、工具化，是性别解放和人类平等道路上的巨大障碍。
